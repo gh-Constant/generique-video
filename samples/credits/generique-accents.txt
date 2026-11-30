@@ -1,0 +1,12 @@
+Générique « spécial caractères »
+
+Élève : Ægir Ðoe-Çàrlès
+Rôle : Développeur·se à plein temps
+Façade : œuvre d'art — tirets, guillemets « » et apostrophe ’
+
+Ligne très très très très très longue qui ne tient sans doute pas sur la largeur de l'image en grande police
+
+
+Deux lignes vides au-dessus (espacement)
+     Espaces en début de ligne
+Emoji (doit être ignoré ou géré proprement) : 🎬

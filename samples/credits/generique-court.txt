@@ -1,0 +1,13 @@
+Projet programmation multimédia
+BUT Informatique - 3e année
+
+Réalisation
+Votre nom ici
+
+Développement JavaFX
+Team Federation
+
+Traitement OpenCV
+Team Dark Force
+
+Que la programmation soit avec vous

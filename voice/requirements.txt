@@ -1,0 +1,12 @@
+# Dépendances Python de la voix IA locale (étape 12).
+# Installer dans un venv : python3.11 -m venv voice/.venv && voice/.venv/bin/pip install -r voice/requirements.txt
+# Une fois que tout fonctionne, FIGER les versions (pip freeze) pour que l'installation soit reproductible.
+
+# XTTS-v2 : clonage de voix zero-shot, français supporté (fork maintenu de Coqui TTS)
+coqui-tts
+
+# Lecture / écriture de fichiers audio
+soundfile
+
+# Alternative : F5-TTS (clonage zero-shot). Décommenter pour l'essayer à la place / en plus de XTTS.
+# f5-tts

@@ -1,0 +1,71 @@
+# Générique vidéo 🎬
+
+> *Que la programmation soit avec vous !*
+
+Application Java qui prend une **vidéo** et un **fichier texte**, et produit une nouvelle vidéo où le texte
+défile en **générique de fin** sur les dernières secondes — à plat ou **en perspective** façon *crawl* spatial —
+en conservant la **bande son**. En bonus : une **voix IA locale** (clonée sur *ta* voix) peut lire le générique.
+
+Projet du module *Programmation multimédia* (BUT Informatique, 3e année).
+
+| Brique | Techno |
+|---|---|
+| Interface | JavaFX 25 |
+| Traitement d'image / vidéo | OpenCV 4.9 (`org.openpnp:opencv`) |
+| Rendu du texte | Java2D (`BufferedImage`) |
+| Audio (remux, mixage) | ffmpeg |
+| Voix IA (option) | XTTS-v2 / F5-TTS / Piper, en local |
+
+## Prérequis
+
+- Java 21+ et Maven : `brew install openjdk@21 maven`
+- ffmpeg : `brew install ffmpeg`
+- Vérifier : `scripts/check-env.sh`
+
+## Commandes
+
+```bash
+scripts/make-test-videos.sh          # génère samples/videos/*.mp4 (non commitées)
+mvn verify                           # compile + tests
+mvn javafx:run                       # lance l'interface
+mvn -q compile exec:java -Dexec.args="info samples/videos/test.mp4"     # moteur en ligne de commande
+mvn -q compile exec:java -Dexec.args="render samples/videos/test-long-720p.mp4 samples/credits/generique-court.txt out/rendu.mp4 --perspective"
+```
+
+## Organisation
+
+```
+docs/            ← COMMENCER ICI : docs/ROADMAP.md (étapes + checklists), docs/architecture.md
+docs/notions/    fiches de cours courtes (Mat, VideoWriter, homographie, Task JavaFX, ffmpeg, TTS...)
+src/main/java/fr/constant/generique/
+  model/   réglages et données       io/      lecture du générique
+  render/  défilement, texte, perspective, incrustation
+  video/   boucle de traitement       audio/   ffmpeg (remux, narration)
+  voice/   voix IA locale             ui/      interface JavaFX
+samples/credits/ fichiers de générique de test
+scripts/         génération des vidéos de test, vérification de l'environnement
+voice/           script Python de synthèse vocale (étape 12)
+```
+
+## Avancement
+
+Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+- [x] 00 — Setup du projet
+- [ ] 01 — Lire une vidéo
+- [ ] 02 — Lire le fichier de générique
+- [ ] 03 — Recopier une vidéo frame par frame
+- [ ] 04 — Calcul du défilement
+- [ ] 05 — Rendu du texte
+- [ ] 06 — Incrustation droite (premier rendu complet)
+- [ ] 07 — Effet de perspective
+- [ ] 08 — Bande son (ffmpeg)
+- [ ] 09 — Interface JavaFX
+- [ ] 10 — Gestion des erreurs
+- [ ] 11 — Options (couleur, police, fondu, formats, sauvegarde)
+- [ ] 12 — Voix IA locale
+- [ ] 13 — Tests et oral
+
+## Licence
+
+MIT. Les vidéos, échantillons de voix et modèles ne sont pas versionnés.

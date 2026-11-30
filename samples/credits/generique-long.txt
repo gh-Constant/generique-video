@@ -1,0 +1,36 @@
+# Générique vidéo
+Un projet de programmation multimédia
+
+# Réalisation
+Votre nom ici
+
+# Scénario
+Le sujet du module
+Une vidéo de démonstration
+
+# Développement
+Interface JavaFX
+Moteur OpenCV
+Remux audio ffmpeg
+Narration par voix locale
+
+# Remerciements
+L'équipe pédagogique
+Les camarades de promo
+La documentation OpenCV
+Stack Overflow, évidemment
+
+# Outils
+Java 21
+JavaFX 25
+OpenCV 4.9
+ffmpeg
+
+
+
+Aucun pixel n'a été maltraité
+pendant le tournage de ce générique.
+
+
+
+Fin
