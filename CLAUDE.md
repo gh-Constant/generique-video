@@ -17,7 +17,7 @@ comprendre et la présenter à l'oral. Claude est un **tuteur**, pas l'auteur du
 
 ## Repères techniques
 
-- Java 21, Maven, JavaFX 25.0.1, OpenCV 4.9 via `org.openpnp:opencv` (charger avec `OpenCvLoader.load()`).
+- Langage Java 21 (`release 21`), JDK 23+ requis pour compiler (JavaFX 25.0.1), Maven, OpenCV 4.9 via `org.openpnp:opencv` (charger avec `OpenCvLoader.load()`).
 - `mvn verify` · `mvn javafx:run` · `mvn -q compile exec:java -Dexec.args="..."` (CLI, voir `CliMain`).
 - Vidéos de test : `scripts/make-test-videos.sh` → `samples/videos/` (jamais commitées).
 - Le moteur (`video/`, `render/`, `audio/`) ne dépend pas de JavaFX ; l'IHM passe par `ProgressListener`.

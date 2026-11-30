@@ -4,7 +4,7 @@
 Avoir un projet qui compile, des tests qui passent, une fenêtre qui s'ouvre et des vidéos de test.
 
 ## Ce qui est déjà en place
-- `pom.xml` : Java 21, JavaFX 25.0.1, OpenCV 4.9 (`org.openpnp:opencv`, natif inclus pour macOS/Linux/Windows), JUnit 5.
+- `pom.xml` : code Java 21 (`release 21`), compilé avec un JDK 23+ (exigé par JavaFX 25.0.1), OpenCV 4.9 (`org.openpnp:opencv`, natif inclus pour macOS/Linux/Windows), JUnit 5.
 - `OpenCvLoader.load()` : charge la librairie native (à appeler avant toute classe OpenCV).
 - Squelette de toutes les classes : chaque méthode à écrire lève `UnsupportedOperationException("TODO étape X.Y")`.
 - Tests : `OpenCvSmokeTest` actif ; les autres sont `@Disabled` et seront activés à leur étape.

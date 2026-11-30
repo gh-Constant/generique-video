@@ -18,7 +18,7 @@ Projet du module *Programmation multimédia* (BUT Informatique, 3e année).
 
 ## Prérequis
 
-- Java 21+ et Maven : `brew install openjdk@21 maven`
+- JDK 23+ (JavaFX 25 l'exige ; JDK 25 LTS ou 26 conseillé) et Maven : `brew install openjdk maven`
 - ffmpeg : `brew install ffmpeg`
 - Vérifier : `scripts/check-env.sh`
 

@@ -13,7 +13,7 @@ check() { # check <nom> <commande> <conseil d'installation>
 }
 
 echo "Outils obligatoires :"
-check java    java    "brew install openjdk@21"   -version
+check java    java    "brew install openjdk (JDK 23+ requis par JavaFX 25)"   -version
 check maven   mvn     "brew install maven"
 check ffmpeg  ffmpeg  "brew install ffmpeg"       -version
 check ffprobe ffprobe "brew install ffmpeg"       -version
