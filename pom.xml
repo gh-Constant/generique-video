@@ -16,6 +16,10 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <javafx.version>25.0.1</javafx.version>
     <atlantafx.version>2.0.1</atlantafx.version>
+    <!-- Icône et nom dans le Dock : remplacés par le profil « mac » (options -Xdock, propres à macOS).
+         Ailleurs, une option sans effet pour ne pas casser le lancement. -->
+    <dock.icon.option>-Dgenerique.dock=aucun</dock.icon.option>
+    <dock.name.option>-Dgenerique.dock.nom=aucun</dock.name.option>
     <opencv.version>4.9.0-0</opencv.version>
     <junit.version>5.11.4</junit.version>
     <!-- Classe lancée par mvn javafx:run -->
@@ -63,6 +67,8 @@
           <options>
             <!-- évite les avertissements Java 24+ sur le chargement des librairies natives -->
             <option>--enable-native-access=javafx.graphics,ALL-UNNAMED</option>
+            <option>${dock.icon.option}</option>
+            <option>${dock.name.option}</option>
           </options>
         </configuration>
       </plugin>
@@ -87,4 +93,20 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- Activé automatiquement sur Mac : icône et nom de l'application dans le Dock pendant mvn javafx:run.
+         (JavaFX ne sait pas changer l'icône du Dock lui-même : c'est le lanceur java qui le fait.) -->
+    <profile>
+      <id>mac</id>
+      <activation>
+        <os><family>mac</family></os>
+      </activation>
+      <properties>
+        <dock.icon.option>-Xdock:icon=${project.basedir}/src/main/resources/fr/constant/generique/icon-512.png</dock.icon.option>
+        <!-- Pas d'espace dans le nom : le plugin javafx découpe ses options sur les espaces. -->
+        <dock.name.option>-Xdock:name=Générique</dock.name.option>
+      </properties>
+    </profile>
+  </profiles>
 </project>

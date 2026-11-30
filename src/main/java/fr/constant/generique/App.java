@@ -41,9 +41,15 @@ public class App extends Application {
         fr.constant.generique.ui.Themes.apply(fr.constant.generique.ui.Themes.DEFAULT);
         view = new MainView(stage, getHostServices());
         stage.setTitle("Générique vidéo");
-        stage.setScene(new Scene(view.build(), 780, 820));
-        stage.setMinWidth(620);
-        stage.setMinHeight(520);
+        // Icône de la fenêtre (Windows/Linux ; sur Mac, celle du Dock vient de -Xdock:icon, voir pom.xml).
+        for (int size : new int[]{16, 32, 64, 128, 256}) {
+            stage.getIcons().add(new javafx.scene.image.Image(
+                    App.class.getResourceAsStream("/fr/constant/generique/icon-" + size + ".png")));
+        }
+        // Fenêtre large : réglages à gauche, aperçu à droite (il doit rester assez grand pour être utile).
+        stage.setScene(new Scene(view.build(), 1220, 800));
+        stage.setMinWidth(980);
+        stage.setMinHeight(640);
         stage.show();
 
         List<String> args = getParameters().getRaw();
