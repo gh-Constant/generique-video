@@ -37,7 +37,11 @@ public final class CliMain {
     private static final ProgressListener CONSOLE = new ProgressListener() {
         @Override
         public void onProgress(long frame, long total, String message) {
-            System.out.printf("\r%s %d/%d", message, frame, total);
+            if (total < 0) {
+                System.out.printf("%n%s", message); // étape sans avancement mesurable (ffmpeg)
+            } else {
+                System.out.printf("\r%s %d/%d", message, frame, total);
+            }
         }
 
         @Override

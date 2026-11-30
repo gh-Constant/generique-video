@@ -6,6 +6,7 @@ import fr.constant.generique.error.CodecIndisponibleException;
 import fr.constant.generique.error.FfmpegException;
 import fr.constant.generique.error.FichierIntrouvableException;
 import fr.constant.generique.error.GeneriqueException;
+import fr.constant.generique.error.RenduAnnuleException;
 import fr.constant.generique.error.SortieImpossibleException;
 import fr.constant.generique.error.VideoIllisibleException;
 import fr.constant.generique.io.CreditsReader;
@@ -172,6 +173,11 @@ public class VideoProcessor {
             // et SURTOUT PAS après info.frameCount() images : ce nombre n'est qu'une estimation.
             long index = 0;
             while (capture.read(frame)) {
+                // 09 — annulation : on vérifie à chaque image. Lever une exception fait passer par le finally,
+                // qui libère tout et supprime le fichier partiel.
+                if (progress.isCancelled()) {
+                    throw new RenduAnnuleException();
+                }
                 // 06.7 — l'instant de l'image vient de son NUMÉRO, pas d'une horloge : rendu déterministe.
                 double t = index / info.fps();
                 filter.apply(frame, t);
@@ -225,16 +231,7 @@ public class VideoProcessor {
             throw new SortieImpossibleException("Le fichier de sortie doit être différent de la vidéo d'entrée.");
         }
 
-        // Le dossier de sortie (ex. out/) est créé s'il n'existe pas.
-        Path parent = target.getParent();
-        try {
-            Files.createDirectories(parent);
-        } catch (IOException e) {
-            throw new SortieImpossibleException("Impossible de créer le dossier de sortie « " + parent + " ».", e);
-        }
-        if (!Files.isWritable(parent)) {
-            throw new SortieImpossibleException("Pas le droit d'écrire dans le dossier « " + parent + " ».");
-        }
+        prepareOutputDirectory(target);
         // Sur Mac, AVFoundation REFUSE d'écrire dans un fichier qui existe déjà (isOpened() faux, comme si aucun
         // codec n'était disponible !). On supprime donc l'ancienne sortie : « écraser » devient explicite.
         try {
@@ -265,6 +262,19 @@ public class VideoProcessor {
                 + (candidates == FOURCC_MP4 ? " Essayez une sortie en .avi." : ""));
     }
 
+    /** Le dossier de sortie (ex. out/) est créé s'il n'existe pas ; on vérifie qu'on peut y écrire. */
+    static void prepareOutputDirectory(Path output) throws SortieImpossibleException {
+        Path parent = output.toAbsolutePath().normalize().getParent();
+        try {
+            Files.createDirectories(parent);
+        } catch (IOException e) {
+            throw new SortieImpossibleException("Impossible de créer le dossier de sortie « " + parent + " ».", e);
+        }
+        if (!Files.isWritable(parent)) {
+            throw new SortieImpossibleException("Pas le droit d'écrire dans le dossier « " + parent + " ».");
+        }
+    }
+
     private static void deleteQuietly(Path file) {
         try {
             Files.deleteIfExists(file);
@@ -289,6 +299,9 @@ public class VideoProcessor {
         // on échoue immédiatement, sans avoir rien écrit.
         CreditsText credits = new CreditsReader().read(settings.creditsFile());
         VideoInfo info = probe(input);
+        // 10 — la vraie sortie est vérifiée tout de suite : avec ffmpeg, OpenCV écrit dans un dossier temporaire,
+        // et un dossier de sortie interdit ne serait sinon découvert qu'à la toute fin, après tout le rendu.
+        prepareOutputDirectory(output);
 
         // 08 — ffmpeg est indispensable pour le son. On vérifie AVANT les minutes de rendu, pas après.
         boolean ffmpegOk = ffmpeg.isAvailable();
@@ -325,7 +338,8 @@ public class VideoProcessor {
     /** 08 — Finalisation : son d'origine (si demandé et présent), cadence corrigée, H.264 garanti. */
     private void finishWithFfmpeg(RenderSettings settings, EncodeResult result, Path encoded,
                                   ProgressListener progress) throws GeneriqueException {
-        progress.onProgress(result.frames(), result.frames(), "Finalisation avec ffmpeg…");
+        // Durée inconnue pour ffmpeg : par convention, -1 = progression « indéterminée » (barre animée).
+        progress.onProgress(-1, -1, "Finalisation avec ffmpeg…");
 
         // 08.8 — cadence réellement écrite par OpenCV (29 au lieu de 29,97 sur Mac, voir étape 03).
         double writtenFps = probe(encoded).fps();

@@ -60,8 +60,8 @@ Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [x] 06 — Incrustation droite (premier rendu complet)
 - [x] 07 — Effet de perspective
 - [x] 08 — Bande son (ffmpeg)
-- [ ] 09 — Interface JavaFX
-- [ ] 10 — Gestion des erreurs
+- [x] 09 — Interface JavaFX
+- [x] 10 — Gestion des erreurs
 - [ ] 11 — Options (couleur, police, fondu, formats, sauvegarde)
 - [ ] 12 — Voix IA locale
 - [ ] 13 — Tests et oral

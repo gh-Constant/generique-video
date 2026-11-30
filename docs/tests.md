@@ -51,6 +51,7 @@ conservation de la bande son, vidéo sans piste audio. Remplir au fur et à mesu
 | `VideoProcessorRenderTest` | rendu complet : texte seulement sur la fin, avertissement si coupé | ✅ |
 | `FfmpegRunnerTest` | ffmpeg absent, détection de piste audio, erreur ffmpeg, arguments du remux | ✅ |
 | `VideoProcessorAudioTest` | son conservé + cadence 29,97 rétablie, vidéo sans son, ffmpeg absent, réécriture | ✅ |
+| `MainViewTest` | validation des champs, nom de sortie proposé, messages d'erreur | ✅ |
 | `ScrollCalculatorTest` | position en fonction du temps, visibilité, troncature, vitesse minimale, valeurs absurdes, inverse | ✅ |
 | `PerspectiveWarperTest` | coins du trapèze, zone transparente hors trapèze, fondu, paramètres invalides | ✅ |
 

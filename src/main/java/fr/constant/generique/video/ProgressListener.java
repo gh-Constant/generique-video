@@ -7,6 +7,10 @@ package fr.constant.generique.video;
 @FunctionalInterface
 public interface ProgressListener {
 
+    /**
+     * @param frame       numéro de l'image traitée, ou -1 si l'avancement n'est pas mesurable (étape ffmpeg)
+     * @param totalFrames nombre total estimé, ou -1 (progression « indéterminée »)
+     */
     void onProgress(long frame, long totalFrames, String message);
 
     /**

@@ -1,32 +1,61 @@
 package fr.constant.generique;
 
+import fr.constant.generique.ui.MainView;
 import javafx.application.Application;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.logging.FileHandler;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 /**
  * Point d'entrée de l'interface graphique (mvn javafx:run).
  *
- * <p>Pour l'instant : une fenêtre vide. À l'étape 09 on remplacera le contenu par
- * {@link fr.constant.generique.ui.MainView}. Voir docs/09-interface-javafx.md.</p>
+ * <p>Options de développement (essais automatisés, captures de la doc) :
+ * {@code --fill <video> <generique.txt> <sortie>}, {@code --run}, {@code --snapshot <png>},
+ * {@code --snapshot-mid <png>}. Voir {@link fr.constant.generique.ui.DevRun}.</p>
  */
 public class App extends Application {
+
+    /** Journal des erreurs complètes (trace technique), en plus des messages affichés à l'utilisateur. */
+    static final Path LOG_FILE = Path.of(System.getProperty("user.home"), ".generique-video", "generique.log");
 
     @Override
     public void init() {
         // init() tourne hors du thread JavaFX : bon endroit pour charger les librairies natives.
         OpenCvLoader.load();
+        setupLogFile();
     }
 
     @Override
     public void start(Stage stage) {
-        // TODO étape 09.1 — remplacer ce label par new MainView(stage) (voir docs/09-interface-javafx.md)
-        Label placeholder = new Label("Générique vidéo — interface à construire (étape 09)");
+        MainView view = new MainView(stage, getHostServices());
         stage.setTitle("Générique vidéo");
-        stage.setScene(new Scene(new StackPane(placeholder), 720, 520));
+        stage.setScene(new Scene(view.build(), 760, 600));
+        stage.setMinWidth(620);
+        stage.setMinHeight(520);
         stage.show();
+
+        List<String> args = getParameters().getRaw();
+        if (!args.isEmpty()) {
+            fr.constant.generique.ui.DevRun.handle(view, stage, args);
+        }
+    }
+
+    private static void setupLogFile() {
+        try {
+            Files.createDirectories(LOG_FILE.getParent());
+            FileHandler handler = new FileHandler(LOG_FILE.toString(), true); // true = ajout en fin de fichier
+            handler.setFormatter(new SimpleFormatter());
+            Logger.getLogger("generique").addHandler(handler);
+        } catch (IOException e) {
+            System.err.println("Journal indisponible : " + e.getMessage()); // pas bloquant
+        }
     }
 
     public static void main(String[] args) {
