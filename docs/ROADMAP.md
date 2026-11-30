@@ -36,7 +36,7 @@ Une étape = une branche `etape-NN-nom`, un commit par case cochée, une PR vers
 - [x] **08** Bande son avec ffmpeg
 - [x] **09** Interface JavaFX non bloquante
 - [x] **10** Gestion des erreurs et messages
-- [ ] **11** Options du sujet
+- [x] **11** Options du sujet
 - [ ] **12** Voix IA locale (bonus)
 - [ ] **13** Jeux d'essai + support d'oral
 

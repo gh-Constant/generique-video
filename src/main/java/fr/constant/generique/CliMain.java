@@ -157,6 +157,9 @@ public final class CliMain {
                 case "--speed" -> s = s.withSpeed(Double.parseDouble(options[++i]));
                 case "--font" -> s = s.withFontSize(Integer.parseInt(options[++i]));
                 case "--no-audio" -> s = s.withKeepAudio(false);
+                case "--darken" -> s = s.withDarkenVideo(true);
+                case "--color" -> s = s.withTextColor(java.awt.Color.decode(options[++i]));
+                case "--font-family" -> s = s.withFontFamily(options[++i]);
                 default -> throw new IllegalArgumentException("Option inconnue : " + options[i]);
             }
         }
@@ -180,6 +183,7 @@ public final class CliMain {
                   text   <generique.txt> <largeur> <police> <sortie.png>  rend le texte en PNG (étape 05)
                   copy   <video> <sortie>              recopie la vidéo image par image (étape 03)
                   render <video> <generique.txt> <sortie> [--perspective|--straight] [--speed px/s] [--font px] [--no-audio]
+                         [--darken] [--color #RRGGBB] [--font-family nom]   (sortie .mp4 .mov .avi .webm .gif)
                 """);
     }
 }

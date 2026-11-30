@@ -17,15 +17,22 @@ import org.opencv.core.Scalar;
  */
 public class CreditsOverlay implements AutoCloseable {
 
+    /** 11.3 — luminosité de la vidéo une fois assombrie (0,5 = moitié). */
+    static final double DARKEN_TO = 0.5;
+    /** 11.3 — durée du fondu vers le sombre, qui se termine quand le générique commence (s). */
+    static final double DARKEN_SECONDS = 1.5;
+
     private final RenderedCredits rendered;
     private final Mat layer;
     private final ScrollCalculator scroll;
+    private final boolean darkenVideo;
     /** Étape 07 : null en mode droit. */
     private final PerspectiveWarper warper;
     /** Étape 07 : calque de la taille de l'image, réutilisé à chaque image (null en mode droit). */
     private final Mat viewport;
 
     public CreditsOverlay(RenderSettings settings, VideoInfo video, CreditsText credits) {
+        this.darkenVideo = settings.darkenVideo();
         // 1. Le texte en image (Java2D), aussi large que la vidéo.
         this.rendered = new TextRenderer(settings.fontFamily(), settings.fontSize(), settings.textColor(),
                 video.width()).render(credits);
@@ -47,6 +54,14 @@ public class CreditsOverlay implements AutoCloseable {
 
     /** Incruste le générique dans l'image {@code frameBgr} (modifiée sur place) à l'instant {@code t} (s). */
     public void apply(Mat frameBgr, double t) {
+        // 11.3 — d'abord assombrir la VIDÉO (avant d'incruster, sinon on assombrirait aussi le texte).
+        if (darkenVideo) {
+            double factor = darkenFactor(t);
+            if (factor < 1) {
+                // convertTo(dst, type, alpha, beta) : chaque pixel devient alpha × pixel + beta (-1 = même type).
+                frameBgr.convertTo(frameBgr, -1, factor, 0);
+            }
+        }
         // La grande majorité des images (avant le générique) ressort ici sans aucun calcul.
         if (!scroll.isVisible(t)) {
             return;
@@ -63,6 +78,16 @@ public class CreditsOverlay implements AutoCloseable {
             Compositor.copyAt(viewport, layer, offsetY);
             Compositor.blend(frameBgr, warper.warp(viewport));
         }
+    }
+
+    /**
+     * 11.3 — Facteur de luminosité à l'instant t : 1 avant le fondu, puis descente linéaire jusqu'à DARKEN_TO
+     * au moment où le générique commence, et on reste sombre jusqu'à la fin.
+     */
+    double darkenFactor(double t) {
+        double fadeStart = scroll.startTime() - DARKEN_SECONDS;
+        double progress = Math.min(1, Math.max(0, (t - fadeStart) / DARKEN_SECONDS)); // borné à [0, 1]
+        return 1 - (1 - DARKEN_TO) * progress;
     }
 
     public ScrollCalculator scroll() {

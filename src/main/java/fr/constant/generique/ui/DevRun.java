@@ -24,6 +24,7 @@ public final class DevRun {
         Path midShot = null;
         boolean run = false;
         boolean cancelMid = false;
+        double preview = -1;
         for (int i = 0; i < args.size(); i++) {
             switch (args.get(i)) {
                 case "--fill" -> view.prefill(Path.of(args.get(++i)), Path.of(args.get(++i)), Path.of(args.get(++i)));
@@ -33,12 +34,29 @@ public final class DevRun {
                 case "--snapshot-mid" -> midShot = Path.of(args.get(++i));
                 case "--straight" -> view.straightRadio.setSelected(true);
                 case "--no-audio" -> view.audioCheck.setSelected(false);
+                case "--darken" -> view.darkenCheck.setSelected(true);
+                case "--preview" -> preview = Double.parseDouble(args.get(++i));
                 default -> System.err.println("Option ignorée : " + args.get(i));
             }
         }
         Path end = finalShot;
         Path mid = midShot;
         boolean cancel = cancelMid;
+        if (preview >= 0) {
+            double t = preview;
+            Platform.runLater(() -> {
+                view.previewPane.setAnimated(false); // pas d'animation : la capture doit voir le panneau ouvert
+                view.previewPane.setExpanded(true);
+                view.previewSlider.setValue(t);
+                view.previewImage.imageProperty().addListener((obs, old, img) -> {
+                    if (end != null) {
+                        Platform.runLater(() -> shootAndExit(stage, end));
+                    }
+                });
+                view.computePreview();
+            });
+            return;
+        }
         if (!run) {
             if (end != null) {
                 Platform.runLater(() -> shootAndExit(stage, end));

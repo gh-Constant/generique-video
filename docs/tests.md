@@ -54,6 +54,8 @@ conservation de la bande son, vidéo sans piste audio. Remplir au fur et à mesu
 | `MainViewTest` | validation des champs, nom de sortie proposé, messages d'erreur | ✅ |
 | `ScrollCalculatorTest` | position en fonction du temps, visibilité, troncature, vitesse minimale, valeurs absurdes, inverse | ✅ |
 | `PerspectiveWarperTest` | coins du trapèze, zone transparente hors trapèze, fondu, paramètres invalides | ✅ |
+| `SettingsStoreTest` | réglages enregistrés puis relus à l'identique, clés absentes/invalides → défauts | ✅ |
+| `VideoProcessorOptionsTest` | aperçu + assombrissement, export WebM (vp9 + opus), export GIF (sans son) | ✅ |
 
 ## Commandes utiles
 ```bash

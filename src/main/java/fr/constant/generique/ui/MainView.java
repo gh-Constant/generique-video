@@ -5,7 +5,18 @@ import fr.constant.generique.error.FfmpegException;
 import fr.constant.generique.error.RenduAnnuleException;
 import fr.constant.generique.model.CreditsMode;
 import fr.constant.generique.model.RenderSettings;
+import fr.constant.generique.model.VideoInfo;
+import fr.constant.generique.render.ImageConverter;
+import fr.constant.generique.settings.SettingsStore;
 import fr.constant.generique.video.VideoProcessor;
+import javafx.concurrent.Task;
+import javafx.scene.control.ColorPicker;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.TitledPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.paint.Color;
+import org.opencv.core.Mat;
 import javafx.application.HostServices;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -17,6 +28,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -29,11 +41,13 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -80,6 +94,21 @@ public class MainView {
     final ProgressBar progressBar = new ProgressBar(0);
     final Label statusLabel = new Label("Prêt.");
     final TextArea messages = new TextArea();
+    // Étape 11 — options.
+    final ColorPicker colorPicker = new ColorPicker(toFx(RenderSettings.STAR_YELLOW));
+    final ComboBox<String> fontCombo = new ComboBox<>();
+    final CheckBox darkenCheck = new CheckBox("Assombrir la vidéo pendant le générique");
+    final ComboBox<String> formatCombo = new ComboBox<>();
+    final Slider previewSlider = new Slider(0, 1, 0);
+    final Button previewButton = new Button("Calculer l'aperçu");
+    final ImageView previewImage = new ImageView();
+    final TitledPane previewPane = new TitledPane();
+    private final SettingsStore settingsStore = new SettingsStore();
+    /** Formats proposés : libellé → extension de fichier (le format est déduit de l'extension). */
+    static final List<String[]> FORMATS = List.of(
+            new String[]{"MP4 (H.264)", "mp4"}, new String[]{"MOV (H.264)", "mov"},
+            new String[]{"AVI (Motion-JPEG)", "avi"}, new String[]{"WebM (VP9)", "webm"},
+            new String[]{"GIF animé", "gif"});
     /** Tout ce qu'il faut griser pendant un rendu. */
     private VBox form;
 
@@ -124,6 +153,26 @@ public class MainView {
         audioCheck.setSelected(true);
         grid.addRow(row++, new Label("Son"), audioCheck);
 
+        // 11.1 / 11.2 — couleur et police.
+        fontCombo.getItems().setAll(fontFamilies());
+        fontCombo.setValue("SansSerif");
+        fontCombo.setVisibleRowCount(15);
+        grid.addRow(row++, new Label("Couleur / police"), new HBox(10, colorPicker, fontCombo));
+        // 11.3 — fondu vidéo.
+        grid.addRow(row++, new Label("Fondu"), darkenCheck);
+        // 11.4 — format : choisir un format change l'extension du fichier de sortie.
+        for (String[] f : FORMATS) {
+            formatCombo.getItems().add(f[0]);
+        }
+        formatCombo.setValue(FORMATS.get(0)[0]);
+        formatCombo.setOnAction(e -> applyFormatToOutput());
+        // 11.5 — réglages.
+        Button saveSettings = new Button("Enregistrer les réglages…");
+        saveSettings.setOnAction(e -> saveSettingsAs());
+        Button loadSettings = new Button("Charger des réglages…");
+        loadSettings.setOnAction(e -> loadSettingsFrom());
+        grid.addRow(row++, new Label("Format"), new HBox(10, formatCombo, saveSettings, loadSettings));
+
         // Boutons d'action.
         launchButton.setDefaultButton(true);
         launchButton.setOnAction(e -> launch());
@@ -158,11 +207,45 @@ public class MainView {
         subtitle.setStyle("-fx-text-fill: #666;");
 
         form = new VBox(12, grid);
-        VBox root = new VBox(14, new VBox(2, title, subtitle), form, actions,
+        VBox root = new VBox(14, new VBox(2, title, subtitle), form, buildPreviewPane(), actions,
                 progressBar, statusLabel, messages);
         root.setPadding(new Insets(18));
         VBox.setVgrow(messages, Priority.ALWAYS);
-        return root;
+        messages.setMinHeight(70);
+
+        // 11.5 — les réglages de la dernière fois sont rechargés au démarrage (s'ils existent).
+        if (Files.isRegularFile(SettingsStore.defaultFile())) {
+            try {
+                applySettings(settingsStore.load(SettingsStore.defaultFile()));
+            } catch (Exception e) {
+                LOG.log(Level.INFO, "Réglages précédents illisibles, valeurs par défaut utilisées", e);
+            }
+        }
+        // Défilement si la fenêtre est trop petite (petit écran, panneau d'aperçu ouvert) : rien n'est jamais coupé.
+        ScrollPane scroll = new ScrollPane(root);
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
+        return scroll;
+    }
+
+    /** 11.7 — Panneau repliable : curseur de temps, bouton, image. */
+    private TitledPane buildPreviewPane() {
+        Label time = new Label();
+        time.setMinWidth(60);
+        time.textProperty().bind(previewSlider.valueProperty().asString("%.1f s"));
+        HBox.setHgrow(previewSlider, Priority.ALWAYS);
+        previewSlider.setMaxWidth(Double.MAX_VALUE);
+        previewButton.setOnAction(e -> computePreview());
+        previewImage.setFitWidth(480);
+        previewImage.setPreserveRatio(true);
+        HBox controlsRow = new HBox(10, previewSlider, time, previewButton);
+        controlsRow.setAlignment(Pos.CENTER_LEFT);
+        VBox content = new VBox(10, controlsRow, previewImage);
+        content.setAlignment(Pos.CENTER);
+        previewPane.setText("Aperçu (une image avec le générique, sans lancer le rendu)");
+        previewPane.setContent(content);
+        previewPane.setExpanded(false);
+        return previewPane;
     }
 
     // ------------------------------------------------------------------ choix des fichiers (09.3)
@@ -172,6 +255,7 @@ public class MainView {
                 new FileChooser.ExtensionFilter("Vidéos", VIDEO_EXTENSIONS)).showOpenDialog(stage);
         if (f != null) {
             inputField.setText(f.getAbsolutePath());
+            updatePreviewRange();
             // Proposition automatique : film.mp4 → film-generique.mp4, dans le même dossier.
             if (outputField.getText().isBlank()) {
                 outputField.setText(defaultOutput(f.toPath()).toString());
@@ -188,9 +272,11 @@ public class MainView {
     }
 
     private void chooseOutput() {
-        FileChooser fc = chooser("Enregistrer la vidéo sous",
-                new FileChooser.ExtensionFilter("Vidéo MP4", "*.mp4"),
-                new FileChooser.ExtensionFilter("Vidéo AVI", "*.avi"));
+        List<FileChooser.ExtensionFilter> filters = new ArrayList<>();
+        for (String[] format : FORMATS) {
+            filters.add(new FileChooser.ExtensionFilter(format[0], "*." + format[1]));
+        }
+        FileChooser fc = chooser("Enregistrer la vidéo sous", filters.toArray(FileChooser.ExtensionFilter[]::new));
         if (!outputField.getText().isBlank()) {
             Path current = Path.of(outputField.getText());
             fc.setInitialFileName(current.getFileName().toString());
@@ -198,6 +284,7 @@ public class MainView {
         File f = fc.showSaveDialog(stage);
         if (f != null) {
             outputField.setText(f.getAbsolutePath());
+            syncFormatWithOutput();
         }
     }
 
@@ -249,8 +336,8 @@ public class MainView {
             return "Le fichier de sortie doit être différent de la vidéo d'entrée.";
         }
         String name = out.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (!(name.endsWith(".mp4") || name.endsWith(".mov") || name.endsWith(".avi"))) {
-            return "Le fichier de sortie doit se terminer par .mp4, .mov ou .avi.";
+        if (FORMATS.stream().noneMatch(f -> name.endsWith("." + f[1]))) {
+            return "Le fichier de sortie doit se terminer par .mp4, .mov, .avi, .webm ou .gif.";
         }
         return null;
     }
@@ -262,10 +349,131 @@ public class MainView {
                 .withSpeed(Math.round(speedSlider.getValue()))
                 .withFontSize((int) Math.round(fontSlider.getValue()))
                 .withMode(perspectiveRadio.isSelected() ? CreditsMode.PERSPECTIVE : CreditsMode.STRAIGHT)
-                .withKeepAudio(audioCheck.isSelected());
+                .withKeepAudio(audioCheck.isSelected())
+                .withTextColor(toAwt(colorPicker.getValue()))
+                .withFontFamily(fontCombo.getValue())
+                .withDarkenVideo(darkenCheck.isSelected());
+    }
+
+    /** 11.5 — L'inverse de readSettings : remplit les contrôles à partir de réglages chargés. */
+    void applySettings(RenderSettings s) {
+        if (Files.isRegularFile(s.inputVideo())) {
+            inputField.setText(s.inputVideo().toAbsolutePath().toString());
+            updatePreviewRange();
+        }
+        if (Files.isRegularFile(s.creditsFile())) {
+            creditsField.setText(s.creditsFile().toAbsolutePath().toString());
+        }
+        if (!s.outputVideo().toString().isBlank()) {
+            outputField.setText(s.outputVideo().toAbsolutePath().toString());
+            syncFormatWithOutput();
+        }
+        speedSlider.setValue(s.speedPxPerSec());
+        fontSlider.setValue(s.fontSize());
+        (s.mode() == CreditsMode.PERSPECTIVE ? perspectiveRadio : straightRadio).setSelected(true);
+        audioCheck.setSelected(s.keepAudio());
+        colorPicker.setValue(toFx(s.textColor()));
+        fontCombo.setValue(s.fontFamily());
+        darkenCheck.setSelected(s.darkenVideo());
+    }
+
+    private void saveSettingsAs() {
+        FileChooser fc = chooser("Enregistrer les réglages", new FileChooser.ExtensionFilter("Réglages", "*.properties"));
+        fc.setInitialFileName("reglages.properties");
+        File f = fc.showSaveDialog(stage);
+        if (f != null) {
+            try {
+                settingsStore.save(readSettings(), f.toPath());
+            } catch (Exception e) {
+                Dialogs.error(stage, "Réglages non enregistrés", e);
+            }
+        }
+    }
+
+    private void loadSettingsFrom() {
+        File f = chooser("Charger des réglages", new FileChooser.ExtensionFilter("Réglages", "*.properties"))
+                .showOpenDialog(stage);
+        if (f != null) {
+            try {
+                applySettings(settingsStore.load(f.toPath()));
+            } catch (Exception e) {
+                Dialogs.error(stage, "Réglages illisibles", e);
+            }
+        }
+    }
+
+    /** 11.4 — Format choisi dans la liste → même nom de fichier, nouvelle extension. */
+    private void applyFormatToOutput() {
+        if (outputField.getText().isBlank()) {
+            return;
+        }
+        String ext = FORMATS.stream().filter(f -> f[0].equals(formatCombo.getValue())).findFirst().orElseThrow()[1];
+        Path out = Path.of(outputField.getText());
+        String name = out.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        outputField.setText(out.resolveSibling((dot > 0 ? name.substring(0, dot) : name) + "." + ext).toString());
+    }
+
+    /** Extension de la sortie → format affiché dans la liste. */
+    private void syncFormatWithOutput() {
+        String name = outputField.getText().toLowerCase(Locale.ROOT);
+        FORMATS.stream().filter(f -> name.endsWith("." + f[1])).findFirst()
+                .ifPresent(f -> formatCombo.setValue(f[0]));
+    }
+
+    // ------------------------------------------------------------------ aperçu (11.7)
+
+    /** Après le choix d'une vidéo : le curseur va de 0 à sa durée, placé vers la fin (là où est le générique). */
+    void updatePreviewRange() {
+        try {
+            VideoInfo info = VideoProcessor.probe(Path.of(inputField.getText()));
+            previewSlider.setMax(Math.max(0.1, info.durationSeconds()));
+            previewSlider.setValue(info.durationSeconds() * 0.8);
+        } catch (Exception e) {
+            previewSlider.setMax(1);
+        }
+    }
+
+    /** Calcule l'image d'aperçu dans une Task : lire la vidéo et rendre le texte prend quelques centaines de ms. */
+    void computePreview() {
+        if (inputField.getText().isBlank() || creditsField.getText().isBlank()) {
+            Dialogs.warning(stage, "Aperçu impossible", "Choisissez d'abord la vidéo et le fichier de générique.");
+            return;
+        }
+        RenderSettings settings = readSettings();
+        double t = previewSlider.getValue();
+        Task<Image> task = new Task<>() {
+            @Override
+            protected Image call() throws Exception {
+                Mat frame = new VideoProcessor().preview(settings, t);
+                try {
+                    return ImageConverter.toFxImage(frame); // une Image peut être créée hors du thread JavaFX
+                } finally {
+                    frame.release();
+                }
+            }
+        };
+        previewButton.disableProperty().bind(task.runningProperty());
+        task.setOnSucceeded(e -> {
+            previewButton.disableProperty().unbind();
+            previewImage.setImage(task.getValue());
+        });
+        task.setOnFailed(e -> {
+            previewButton.disableProperty().unbind();
+            Dialogs.error(stage, "Aperçu impossible", task.getException());
+        });
+        Thread thread = new Thread(task, "apercu");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private void start(RenderSettings settings) {
+        // 11.5 — on mémorise les réglages de chaque rendu lancé (rechargés au prochain démarrage).
+        try {
+            settingsStore.save(settings, SettingsStore.defaultFile());
+        } catch (Exception e) {
+            LOG.log(Level.INFO, "Réglages non mémorisés", e);
+        }
         messages.clear();
         openButton.setDisable(true);
         Instant startTime = Instant.now();
@@ -345,10 +553,32 @@ public class MainView {
         inputField.setText(video.toAbsolutePath().toString());
         creditsField.setText(credits.toAbsolutePath().toString());
         outputField.setText(output.toAbsolutePath().toString());
+        updatePreviewRange();
+        syncFormatWithOutput();
     }
 
     RenderTask currentTask() {
         return currentTask;
+    }
+
+    /** 11.2 — Polices connues de Java2D (c'est lui qui dessine le texte), les polices logiques en tête. */
+    static List<String> fontFamilies() {
+        List<String> families = new ArrayList<>(List.of("SansSerif", "Serif", "Monospaced"));
+        for (String f : GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
+            if (!families.contains(f) && !f.startsWith(".")) { // les polices « .XXX » sont internes à macOS
+                families.add(f);
+            }
+        }
+        return families;
+    }
+
+    /** 11.1 — JavaFX et Java2D ont chacun leur classe Color : conversions dans les deux sens. */
+    static java.awt.Color toAwt(Color c) {
+        return new java.awt.Color((float) c.getRed(), (float) c.getGreen(), (float) c.getBlue());
+    }
+
+    static Color toFx(java.awt.Color c) {
+        return Color.rgb(c.getRed(), c.getGreen(), c.getBlue());
     }
 
     private static TextField readOnlyField(String prompt) {

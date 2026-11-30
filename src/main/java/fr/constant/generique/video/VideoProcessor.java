@@ -305,6 +305,11 @@ public class VideoProcessor {
 
         // 08 — ffmpeg est indispensable pour le son. On vérifie AVANT les minutes de rendu, pas après.
         boolean ffmpegOk = ffmpeg.isAvailable();
+        // 11.4 — WebM et GIF ne sont produits que par ffmpeg (OpenCV écrit d'abord un MP4 temporaire).
+        if (needsFfmpeg(output) && !ffmpegOk) {
+            throw new CodecIndisponibleException("L'export en ." + AudioRemuxer.extension(output)
+                    + " nécessite ffmpeg, introuvable sur cette machine. Choisissez .mp4 ou .avi, ou installez ffmpeg.");
+        }
         if (settings.keepAudio() && !ffmpegOk) {
             throw new FfmpegException("Conserver la bande son nécessite ffmpeg, introuvable sur cette machine."
                     + " Installez-le (brew install ffmpeg) ou décochez « Conserver la bande son ».");
@@ -335,6 +340,38 @@ public class VideoProcessor {
         return output;
     }
 
+    /** Formats que seul ffmpeg sait écrire. */
+    static boolean needsFfmpeg(Path output) {
+        String ext = AudioRemuxer.extension(output);
+        return ext.equals("webm") || ext.equals("gif");
+    }
+
+    /**
+     * 11.7 — Aperçu : UNE image de la vidéo à l'instant t, avec le générique incrusté exactement comme dans le
+     * rendu final (même CreditsOverlay). L'appelant doit faire release() sur le Mat renvoyé.
+     */
+    public Mat preview(RenderSettings settings, double t) throws GeneriqueException {
+        CreditsText credits = new CreditsReader().read(settings.creditsFile());
+        VideoCapture capture = open(settings.inputVideo());
+        try {
+            VideoInfo info = readInfo(capture, settings.inputVideo());
+            try (CreditsOverlay overlay = new CreditsOverlay(settings, info, credits)) {
+                // Se placer directement sur la bonne image au lieu de lire toutes les précédentes.
+                long index = Math.max(0, Math.min(info.frameCount() - 1, Math.round(t * info.fps())));
+                capture.set(Videoio.CAP_PROP_POS_FRAMES, index);
+                Mat frame = new Mat();
+                if (!capture.read(frame)) {
+                    frame.release();
+                    throw new VideoIllisibleException("Impossible de lire l'image à " + t + " s.");
+                }
+                overlay.apply(frame, index / info.fps());
+                return frame;
+            }
+        } finally {
+            capture.release();
+        }
+    }
+
     /** 08 — Finalisation : son d'origine (si demandé et présent), cadence corrigée, H.264 garanti. */
     private void finishWithFfmpeg(RenderSettings settings, EncodeResult result, Path encoded,
                                   ProgressListener progress) throws GeneriqueException {
@@ -356,8 +393,8 @@ public class VideoProcessor {
             }
         }
         // H.264 (avc1) se recopie tel quel ; mp4v (Linux/Windows sans H.264 dans OpenCV) est ré-encodé en H.264.
-        String name = settings.outputVideo().getFileName().toString().toLowerCase();
-        boolean reencode = !"avc1".equals(result.fourcc()) && (name.endsWith(".mp4") || name.endsWith(".mov"));
+        String ext = AudioRemuxer.extension(settings.outputVideo());
+        boolean reencode = !"avc1".equals(result.fourcc()) && (ext.equals("mp4") || ext.equals("mov"));
         new AudioRemuxer(ffmpeg).remux(encoded, audioSource, settings.outputVideo(), reencode, timeScale);
     }
 

@@ -69,4 +69,14 @@ class FfmpegRunnerTest {
         List<String> muet = AudioRemuxer.arguments(Path.of("v.mp4"), null, Path.of("f.mp4"), false, 1, "copy");
         assertFalse(muet.contains("-itsscale") || muet.contains("1:a?") || muet.contains("-shortest"));
     }
+
+    @Test
+    void codecsSelonLeFormat() {
+        String webm = String.join(" ", AudioRemuxer.arguments(Path.of("v.mp4"), Path.of("o.mp4"), Path.of("f.webm"),
+                false, 1, "copy"));
+        assertTrue(webm.contains("-c:v libvpx-vp9") && webm.contains("-c:a libopus"), webm);
+        String gif = String.join(" ", AudioRemuxer.arguments(Path.of("v.mp4"), Path.of("o.mp4"), Path.of("f.gif"),
+                false, 1, "copy"));
+        assertTrue(gif.contains("palettegen") && !gif.contains("-c:a") && !gif.contains("1:a?"), gif);
+    }
 }

@@ -36,7 +36,7 @@ public class App extends Application {
     public void start(Stage stage) {
         MainView view = new MainView(stage, getHostServices());
         stage.setTitle("Générique vidéo");
-        stage.setScene(new Scene(view.build(), 760, 600));
+        stage.setScene(new Scene(view.build(), 780, 820));
         stage.setMinWidth(620);
         stage.setMinHeight(520);
         stage.show();
