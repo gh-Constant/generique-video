@@ -64,7 +64,7 @@ Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [x] 10 — Gestion des erreurs
 - [x] 11 — Options (couleur, police, fondu, formats, sauvegarde)
 - [x] 12 — Voix IA locale
-- [ ] 13 — Tests et oral
+- [x] 13 — Tests et oral
 
 ## Licence
 

@@ -131,6 +131,8 @@ public class MainView {
     /** Vrai tant qu'un des trois fichiers n'est pas choisi. */
     private BooleanBinding missingFile;
     private RenderTask currentTask;
+    /** Thread du rendu en cours (ou du dernier), pour pouvoir l'attendre à la fermeture. */
+    private Thread renderThread;
     private Path lastOutput;
 
     public MainView(Stage stage, HostServices hostServices) {
@@ -630,7 +632,27 @@ public class MainView {
         // 09.6 — le rendu tourne dans un thread SÉPARÉ. Daemon : il ne retient pas la fermeture de l'appli.
         Thread thread = new Thread(task, "rendu-video");
         thread.setDaemon(true);
+        renderThread = thread;
         thread.start();
+    }
+
+    /**
+     * 13 — Appelé à la fermeture de l'application. Un thread daemon est tué net quand la JVM s'arrête, SANS
+     * exécuter ses blocs finally : les fichiers temporaires resteraient sur le disque. On annule donc le rendu et
+     * on lui laisse jusqu'à 3 s pour sortir proprement (il vérifie l'annulation à chaque image / ligne de voix).
+     */
+    public void shutdown() {
+        if (currentTask != null && currentTask.isRunning()) {
+            currentTask.cancel();
+        }
+        Thread thread = renderThread;
+        if (thread != null && thread.isAlive()) {
+            try {
+                thread.join(3000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     /** Défait les liaisons de la tâche terminée pour pouvoir remettre l'interface dans son état normal. */

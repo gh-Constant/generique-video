@@ -38,7 +38,7 @@ Une étape = une branche `etape-NN-nom`, un commit par case cochée, une PR vers
 - [x] **10** Gestion des erreurs et messages
 - [x] **11** Options du sujet
 - [x] **12** Voix IA locale (bonus)
-- [ ] **13** Jeux d'essai + support d'oral
+- [x] **13** Jeux d'essai + support d'oral
 
 Pistes en plus : [idees.md](idees.md). Schéma d'ensemble : [architecture.md](architecture.md).
 

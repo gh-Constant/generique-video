@@ -22,6 +22,9 @@ import java.util.logging.SimpleFormatter;
  */
 public class App extends Application {
 
+    /** Gardée pour pouvoir arrêter proprement un rendu en cours à la fermeture (voir stop()). */
+    private MainView view;
+
     /** Journal des erreurs complètes (trace technique), en plus des messages affichés à l'utilisateur. */
     static final Path LOG_FILE = Path.of(System.getProperty("user.home"), ".generique-video", "generique.log");
 
@@ -34,7 +37,7 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
-        MainView view = new MainView(stage, getHostServices());
+        view = new MainView(stage, getHostServices());
         stage.setTitle("Générique vidéo");
         stage.setScene(new Scene(view.build(), 780, 820));
         stage.setMinWidth(620);
@@ -63,5 +66,13 @@ public class App extends Application {
         // d'ouvrir sa propre interface à côté de celle de JavaFX (conflit sur macOS).
         System.setProperty("java.awt.headless", "true");
         launch(args);
+    }
+
+    /** Appelée par JavaFX à la fermeture (fenêtre fermée ou Platform.exit()). */
+    @Override
+    public void stop() {
+        if (view != null) {
+            view.shutdown();
+        }
     }
 }
