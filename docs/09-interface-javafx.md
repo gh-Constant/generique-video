@@ -94,6 +94,8 @@ Thread t = new Thread(task, "rendu-video");  t.setDaemon(true);  t.start();
   `updateProgress`/`updateMessage`. Les avertissements passent par `Platform.runLater` (pas de méthode `updateXxx` pour ça).
 - `updateProgress(-1, -1)` → barre **indéterminée** (animée) pendant l'étape ffmpeg, dont on ne connaît pas l'avancement.
 - **Daemon** : un thread daemon ne retient pas la JVM ; fermer la fenêtre arrête l'application même si un rendu tourne.
+  Revers découvert à l'étape 13 : la JVM le tue **sans exécuter ses `finally`** (fichiers temporaires restants) ;
+  `App.stop()` annule donc le rendu et attend son thread 3 s au plus (`MainView.shutdown`).
 - Les **liaisons** (`bind`) font le travail de mise à jour automatiquement. À la fin, `finish()` les défait (`unbind`)
   pour remettre l'interface dans son état normal.
 

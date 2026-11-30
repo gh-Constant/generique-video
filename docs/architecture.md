@@ -34,10 +34,10 @@ flowchart TD
   TMP --> RMX[AudioRemuxer<br/>ffmpeg] --> OUT[vidéo finale]
   VIN --> RMX
 
-  subgraph Bonus["Bonus étape 12"]
+  subgraph Bonus["Bonus étape 12 (synthèse AVANT la boucle, mixage APRÈS ffmpeg)"]
     CT --> VE[VoiceEngine] --> NP[NarrationPlanner] --> NM[NarrationMixer<br/>ffmpeg]
   end
-  OUT --> NM
+  RMX -. si narration .-> NM
 ```
 
 ## Rôle de chaque classe
@@ -52,22 +52,25 @@ flowchart TD
 | | `CreditLine`, `CreditsText` | Contenu du générique | 02 |
 | | `RenderSettings`, `CreditsMode` | Tous les réglages (immuable) | 06 / 09 |
 | `io` | `CreditsReader` | Lit le .txt UTF-8 | 02 |
-| `render` | `ScrollCalculator` | Position du texte en fonction du temps (Java pur) | 04 |
+| `render` | `ScrollCalculator` | Position du texte en fonction du temps (Java pur), et l'inverse (`timeWhenAt`) | 04 / 12 |
 | | `TextRenderer`, `RenderedCredits` | Dessine le générique dans une image | 05 |
 | | `ImageConverter` | BufferedImage ↔ Mat ↔ Image JavaFX | 05 |
 | | `Compositor` | Alpha blending du texte sur la frame | 06 |
 | | `PerspectiveWarper` | Homographie rectangle → trapèze + fondu | 07 |
+| | `CreditsOverlay` | Tout ce qui est préparé une fois + `apply(image, t)` (assombrir, incruster) | 06 / 07 / 11 |
 | `video` | `VideoProcessor` | Chef d'orchestre : boucle lecture/incrustation/écriture | 01 / 03 / 06 |
 | | `ProgressListener` | Avancement + annulation, sans dépendre de JavaFX | 06 / 09 |
 | `audio` | `FfmpegRunner` | Lance ffmpeg/ffprobe (ProcessBuilder) | 08 |
-| | `AudioRemuxer` | Recopie l'audio d'origine | 08 |
+| | `AudioRemuxer` | Recopie l'audio d'origine, corrige la cadence, convertit (WebM, GIF) | 08 / 11 |
 | | `NarrationMixer` | Mixe la voix IA avec le son | 12 |
 | `voice` | `VoiceEngine` + `Say/Piper/CloneVoiceEngine` | Synthèse vocale locale (patron Stratégie) | 12 |
-| | `NarrationPlanner`, `SpokenLine`, `NarrationClip` | Synchronise la voix avec le défilement | 12 |
+| | `NarrationPlanner`, `NarrationPlan`, `SpokenLine`, `NarrationClip` | Synchronise la voix avec le défilement | 12 |
+| | `VoiceSupport` | Lancer un programme, durée d'un WAV, écrire du JSON | 12 |
 | `ui` | `MainView` | Fenêtre et contrôles | 09 |
 | | `RenderTask` | `Task<Path>` : rendu hors thread JavaFX | 09 |
+| | `Dialogs`, `Snapshot`, `DevRun` | Boîtes de dialogue, captures d'écran, pilotage automatique pour les essais | 09 / 10 |
 | `settings` | `SettingsStore` | Sauvegarde des réglages | 11 |
-| `error` | `GeneriqueException` + 5 sous-classes | Erreurs métier avec message lisible | 10 |
+| `error` | `GeneriqueException` + 6 sous-classes | Erreurs métier avec message lisible | 10 |
 
 ## Choix d'architecture à défendre à l'oral
 
@@ -82,3 +85,5 @@ flowchart TD
 6. **ffmpeg en processus externe** pour l'audio : OpenCV ne gère pas le son ; on encapsule l'appel dans
    `FfmpegRunner` pour centraliser les erreurs.
 7. **Voix IA = Stratégie** : `VoiceEngine` avec plusieurs implémentations ; l'appli marche même sans IA installée.
+
+Synthèse complète pour l'oral : [DOSSIER-TECHNIQUE.md](DOSSIER-TECHNIQUE.md).

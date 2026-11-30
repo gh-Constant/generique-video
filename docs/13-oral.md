@@ -81,7 +81,7 @@ matrice de perspective n'est calculée qu'une fois.
 - **Comment garder le son ?** OpenCV ne sait pas l'audio ; ffmpeg recopie la piste de l'original (`-map 1:a?`,
   `-c copy`), sans ré-encodage.
 - **Comment l'IHM reste-t-elle fluide ?** `Task` dans un thread séparé, `updateProgress/updateMessage`, liaisons.
-- **Comment est testé le projet ?** 86 tests JUnit (calculs purs, rendu sur images synthétiques, vidéos générées
+- **Comment est testé le projet ?** 87 tests JUnit (calculs purs, rendu sur images synthétiques, vidéos générées
   par ffmpeg) + jeux d'essai rejoués par script.
 
 ## Checklist

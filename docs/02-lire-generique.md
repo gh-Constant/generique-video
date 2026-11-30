@@ -84,7 +84,10 @@ et un carré bizarre pourrait apparaître dans la vidéo. On le retire donc à l
 | (vide) | ligne vide | gardée : c'est de l'espacement voulu |
 
 `strip()` plutôt que `trim()` : `trim()` ne retire que les caractères ≤ espace ASCII, `strip()` retire aussi les
-espaces Unicode (espace insécable copié depuis un traitement de texte, par exemple).
+espaces Unicode (cadratin, espace idéographique…). **Correction trouvée en relecture (étape 13)** : `strip()` ne
+retire **pas** l'espace insécable U+00A0, que `Character.isWhitespace` exclut volontairement. Or un texte copié depuis
+un traitement de texte en contient souvent : `parseLine` le remplace d'abord par un espace normal
+(test `espacesInsecablesRetires`).
 Les fins de ligne Windows (`\r\n`) sont déjà gérées par `readAllLines` (test `finsDeLigneWindows`).
 
 ### 5. `trimBlankEdges` : deux indices qui se rapprochent

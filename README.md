@@ -16,6 +16,9 @@ Projet du module *Programmation multimédia* (BUT Informatique, 3e année).
 | Audio (remux, mixage) | ffmpeg |
 | Voix IA (option) | XTTS-v2 / F5-TTS / Piper, en local |
 
+> 📘 **Tout comprendre en un document : [docs/DOSSIER-TECHNIQUE.md](docs/DOSSIER-TECHNIQUE.md)** — architecture,
+> chaque étape expliquée, formules, méthodes OpenCV, tests, découvertes des essais, limites, questions d'oral.
+
 ## Prérequis
 
 - JDK 23+ (JavaFX 25 l'exige ; JDK 25 LTS ou 26 conseillé) et Maven : `brew install openjdk maven`
@@ -30,12 +33,14 @@ mvn verify                           # compile + tests
 mvn javafx:run                       # lance l'interface
 mvn -q compile exec:java -Dexec.args="info samples/videos/test.mp4"     # moteur en ligne de commande
 mvn -q compile exec:java -Dexec.args="render samples/videos/test-long-720p.mp4 samples/credits/generique-court.txt out/rendu.mp4 --perspective"
+mvn -q compile exec:java -Dexec.args="render samples/videos/test-long-720p.mp4 samples/credits/generique-court.txt out/voix.mp4 --narration say"
+scripts/jeux-essai.sh                # rejoue tous les jeux d'essai (docs/tests.md)
 ```
 
 ## Organisation
 
 ```
-docs/            ← COMMENCER ICI : docs/ROADMAP.md (étapes + checklists), docs/architecture.md
+docs/            ← COMMENCER ICI : docs/DOSSIER-TECHNIQUE.md (synthèse pour l'oral), docs/ROADMAP.md, docs/architecture.md
 docs/notions/    fiches de cours courtes (Mat, VideoWriter, homographie, Task JavaFX, ffmpeg, TTS...)
 src/main/java/fr/constant/generique/
   model/   réglages et données       io/      lecture du générique

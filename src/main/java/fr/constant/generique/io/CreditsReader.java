@@ -29,6 +29,8 @@ public class CreditsReader {
 
     /** Caractère invisible « BOM » que le Bloc-notes Windows met parfois au début des fichiers UTF-8. */
     private static final char BOM = '﻿';
+    /** Espace insécable (U+00A0), fréquent dans un texte copié depuis Word ou une page web. */
+    private static final char NBSP = '\u00A0';
 
     /**
      * @throws FichierIntrouvableException si le fichier n'existe pas / n'est pas lisible
@@ -94,8 +96,10 @@ public class CreditsReader {
      * </pre>
      */
     static CreditLine parseLine(String raw) {
-        // strip() (Java 11+) retire aussi les espaces Unicode (espace insécable...), contrairement à trim().
-        String text = raw.strip();
+        // strip() (Java 11+) retire les espaces Unicode (cadratin, espace idéographique...), contrairement à trim().
+        // MAIS pas l'espace insécable U+00A0 : Character.isWhitespace l'exclut exprès (« ne pas couper ici »).
+        // Or un texte collé depuis un traitement de texte en contient souvent : on le change d'abord en espace normal.
+        String text = raw.replace(NBSP, ' ').strip();
         if (text.startsWith("#")) {
             // On retire TOUS les « # » du début, puis les espaces qui suivent.
             int i = 0;

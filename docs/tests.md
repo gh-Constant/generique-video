@@ -28,7 +28,7 @@ Temps = commande complète (lancement de Java compris).
 | T4 | test-audio.mp4 | court | perspective, 300 px/s | oui | bip audible dans la sortie (ffprobe : video + audio) | h264 + aac, 125 images, 5,00 s — 1,8 s | ✅ |
 | T5 | test.mp4 | court | droit | oui (coché) | pas d'erreur, info « pas de piste audio » | vidéo produite + ⚠ « La vidéo d'origine n'a pas de piste audio : la vidéo finale sera muette. » | ✅ |
 | T6 | test.mp4 | long | droit, 60 px/s | non | avertissement « générique coupé » | ⚠ « … sa fin sera coupée. Augmentez la vitesse à au moins 404 px/s. » | ✅ |
-| T7 | demo-video-out-2.mp4 | accents | perspective, 80 px/s | oui | accents corrects, ligne longue gérée | h264 + aac, **617 images, 30000/1001 fps, 20,59 s** (cadence 29,97 conservée) ; « Ægir Ðoe-Çàrlès », « œuvre », « « » » et « ’ » corrects, ligne longue sur 2 lignes, emoji 🎬 dessiné en monochrome — 4,3 s | ✅ |
+| T7 | demo-video-out-2.mp4 | accents | perspective, 80 px/s | oui | accents corrects, ligne longue gérée | h264 + aac, **617 images, 30000/1001 fps, 20,59 s** (cadence 29,97 conservée) ; « Ægir Ðoe-Çàrlès », « œuvre », « « » » et « ’ » corrects, ligne longue sur 2 lignes, emoji 🎬 dessiné par la police emoji de macOS — 4,3 s | ✅ |
 | T8 | test-long-720p.mp4 | court | perspective, 60 px/s | narration `say` | voix synchronisée, son d'origine baissé | h264 + aac, 600 images, 20,00 s ; voix présente de 6 s à la fin, son d'origine intact avant (−32 dB) ; ⚠ « 8 phrase(s) retardée(s)… ralentissez à 20 px/s au plus » — 11,3 s | ✅ (voir remarque) |
 
 Remarques :
@@ -59,7 +59,7 @@ juste après, la JVM tue ce thread *daemon* sans exécuter son `finally`. Correc
 | `VideoInfoTest` | calcul de la durée | ✅ |
 | `VideoProcessorProbeTest` | propriétés d'une vidéo, fichier absent, dossier, faux .mp4 | ✅ |
 | `VideoProcessorCopyTest` | copie image par image, dossier créé, sortie = entrée refusée, dossier impossible | ✅ |
-| `CreditsReaderTest` | format du fichier (titres, vides, BOM, CRLF), erreurs (absent, vide, pas UTF-8) | ✅ |
+| `CreditsReaderTest` | format du fichier (titres, vides, BOM, CRLF, espaces insécables), erreurs (absent, vide, pas UTF-8) | ✅ |
 | `TextRendererTest` | calque transparent, centres de lignes, marges, retour à la ligne, ABGR → BGRA | ✅ |
 | `CompositorTest` | alpha 0 / 255 / 128, texte qui entre, qui sort, hors image | ✅ |
 | `VideoProcessorRenderTest` | rendu complet : texte seulement sur la fin, avertissement si coupé | ✅ |
@@ -75,7 +75,7 @@ juste après, la JVM tue ce thread *daemon* sans exécuter son `finally`. Correc
 | `NarrationMixerTest` | graphe de filtres ffmpeg (avec/sans son, mono), Opus en WebM, mixage réel à la bonne durée | ✅ |
 | `VideoProcessorNarrationTest` | rendu complet avec voix, refus sans moteur, GIF sans narration | ✅ |
 
-**Total : 86 tests JUnit, 0 échec** (`mvn verify`), dont ceux qui s'auto-désactivent sans ffmpeg / python3 / say.
+**Total : 87 tests JUnit, 0 échec** (`mvn verify`), dont ceux qui s'auto-désactivent sans ffmpeg / python3 / say.
 
 ## Commandes utiles
 ```bash

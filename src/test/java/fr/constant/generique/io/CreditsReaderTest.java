@@ -58,6 +58,13 @@ class CreditsReaderTest {
     }
 
     @Test
+    void espacesInsecablesRetires() {
+        // Piège découvert en relisant : strip() garde l'espace insécable (U+00A0). Le texte doit pourtant être centré.
+        assertEquals(new CreditLine("Réalisation", true), CreditsReader.parseLine("\u00A0# Réalisation\u00A0"));
+        assertEquals(new CreditLine("Nom", false), CreditsReader.parseLine("\u2003Nom\u00A0"));
+    }
+
+    @Test
     void finsDeLigneWindows() throws Exception {
         CreditsText t = new CreditsReader().read(write("# Titre\r\nNom\r\n"));
         assertEquals(List.of(titre("Titre"), normal("Nom")), t.lines());
