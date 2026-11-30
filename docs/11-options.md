@@ -2,6 +2,13 @@
 
 Chacune est indépendante : choisis selon le temps restant. ⭐ = effort.
 
+
+> **Mise à jour : interface refaite.** Les captures ci-dessous montrent l'interface de cette étape. Depuis, la fenêtre a
+> été réorganisée : aperçu toujours visible et recalculé tout seul (plus de bouton « Calculer »), durée du générique
+> au lieu d'une vitesse, sections repliables, glisser-déposer. Voir
+> [notions/interface-ergonomie.md](notions/interface-ergonomie.md). Le moteur (`Task`, liaisons, annulation) n'a pas
+> changé.
+
 ## Checklist
 - [x] **11.1 Couleur du texte** ⭐ — `ColorPicker` → `java.awt.Color` (`new Color((float) c.getRed(), …)`) → `RenderSettings`
 - [x] **11.2 Choix de la police** ⭐ — `ComboBox` rempli avec `javafx.scene.text.Font.getFamilies()` ; vérifier que Java2D connaît

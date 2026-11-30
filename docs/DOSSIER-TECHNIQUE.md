@@ -64,10 +64,15 @@ mvn -q compile exec:java -Dexec.args="render samples/videos/test-long-720p.mp4 s
 #             --narration say|test|xtts:ref.wav --accord      sortie .mp4 .mov .avi .webm .gif
 ```
 
-Plan de démo conseillé : rendu en perspective avec son → ouvrir la vidéo → aperçu en changeant la couleur → erreur
-volontaire (texte renommé en `.mp4`) → annulation → narration `say` (garder `out/essais/` prêt hors-ligne).
+Plan de démo conseillé : glisser la vidéo et le texte → l'aperçu apparaît tout seul → bouger la durée et cliquer
+sur la frise → rendu en perspective avec son → ouvrir la vidéo → erreur volontaire (texte renommé en `.mp4`) →
+annulation → narration `say` (garder `out/essais/` prêt hors-ligne).
 
-![Interface avec l'aperçu](images/etape11-ihm-apercu.png)
+![Interface avec l'aperçu automatique](images/ihm-apercu-sombre.png)
+
+L'interface a été refaite pour l'ergonomie (aperçu toujours visible et recalculé tout seul, **durée** du générique
+au lieu d'une vitesse en px/s pour qu'il ne puisse plus être coupé, sections repliables, conseils en direct) :
+voir [notions/interface-ergonomie.md](notions/interface-ergonomie.md).
 
 ---
 

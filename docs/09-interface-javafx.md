@@ -1,5 +1,12 @@
 # 09 — Interface JavaFX ✅
 
+
+> **Mise à jour : interface refaite.** Les captures ci-dessous montrent l'interface de cette étape. Depuis, la fenêtre a
+> été réorganisée : aperçu toujours visible et recalculé tout seul (plus de bouton « Calculer »), durée du générique
+> au lieu d'une vitesse, sections repliables, glisser-déposer. Voir
+> [notions/interface-ergonomie.md](notions/interface-ergonomie.md). Le moteur (`Task`, liaisons, annulation) n'a pas
+> changé.
+
 ## Objectif
 Une fenêtre simple qui permet de tout régler et lancer le rendu, avec une barre de progression,
 **sans jamais figer** la fenêtre.

@@ -10,7 +10,7 @@ Projet du module *Programmation multimédia* (BUT Informatique, 3e année).
 
 | Brique | Techno |
 |---|---|
-| Interface | JavaFX 25 + thèmes [AtlantaFX](docs/notions/atlantafx-themes.md) |
+| Interface | JavaFX 25 + thèmes [AtlantaFX](docs/notions/atlantafx-themes.md), aperçu automatique ([ergonomie](docs/notions/interface-ergonomie.md)) |
 | Traitement d'image / vidéo | OpenCV 4.9 (`org.openpnp:opencv`) |
 | Rendu du texte | Java2D (`BufferedImage`) |
 | Audio (remux, mixage) | ffmpeg |
