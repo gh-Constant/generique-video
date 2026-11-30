@@ -39,13 +39,10 @@ class VideoProcessorAudioTest {
             return;
         }
         // 29,97 images/s (30000/1001) : le cas qui pose problème à OpenCV sur Mac
-        avecSon = dir.resolve("avec-son.mp4");
-        sansSon = dir.resolve("sans-son.mp4");
-        FFMPEG.run(List.of("-y", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30000/1001",
-                "-f", "lavfi", "-i", "sine=frequency=440", "-t", "3", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                "-shortest", avecSon.toString()));
-        FFMPEG.run(List.of("-y", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25", "-t", "2",
-                "-pix_fmt", "yuv420p", sansSon.toString()));
+        // Entrées en Motion-JPEG/AVI : lisibles par OpenCV sur toutes les plateformes (voir TestVideos).
+        avecSon = TestVideos.avi(FFMPEG, dir.resolve("avec-son.avi"), "testsrc2=size=320x240:rate=30000/1001",
+                "sine=frequency=440", 3);
+        sansSon = TestVideos.avi(FFMPEG, dir.resolve("sans-son.avi"), "testsrc2=size=320x240:rate=25", null, 2);
     }
 
     private static List<String> render(RenderSettings s, VideoProcessor p) throws Exception {
@@ -65,12 +62,14 @@ class VideoProcessorAudioTest {
 
         assertTrue(FFMPEG.hasAudio(out), "la piste audio doit être recopiée");
         VideoInfo in = VideoProcessor.probe(avecSon);
-        VideoInfo res = VideoProcessor.probe(out);
-        // Sans correction, OpenCV sur Mac écrit 29 images/s : 90 images dureraient 3,10 s au lieu de 3,00 s.
-        // On vérifie que la durée est rétablie à moins d'une image près, et qu'aucune image n'est perdue.
-        assertEquals(in.frameCount(), res.frameCount(), "aucune image perdue");
-        assertEquals(in.durationSeconds(), res.durationSeconds(), 1 / in.fps(), "durée d'origine rétablie");
-        assertEquals(in.fps(), res.fps(), 0.05, "cadence d'origine rétablie");
+        // La sortie est en H.264 : on la mesure avec ffprobe (OpenCV ne sait pas la relire partout).
+        int frames = TestVideos.frameCount(out);
+        double fps = TestVideos.fps(out);
+        // Sans correction, OpenCV écrit 29 (Mac, MP4) ou 30 (MJPG) images/s au lieu de 29,97 : la durée changerait.
+        // On vérifie qu'aucune image n'est perdue et que la cadence, donc la durée, est rétablie.
+        assertEquals(in.frameCount(), frames, "aucune image perdue");
+        assertEquals(in.fps(), fps, 0.05, "cadence d'origine rétablie");
+        assertEquals(in.durationSeconds(), frames / fps, 1 / in.fps(), "durée d'origine rétablie");
         assertTrue(w.isEmpty(), "aucun avertissement : " + w);
         try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
             assertFalse(files.anyMatch(f -> f.getFileName().toString().startsWith("generique-")),

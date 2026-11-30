@@ -352,7 +352,18 @@ public class VideoProcessor {
                     warnAboutPlan(plan, overlay.scroll(), progress);
                 }
                 // 06.7 — la boucle commune, avec comme filtre « incruster le générique à l'instant t ».
-                result = encode(input, encoded, progress, "Incrustation", overlay::apply);
+                try {
+                    result = encode(input, encoded, progress, "Incrustation", overlay::apply);
+                } catch (CodecIndisponibleException e) {
+                    if (!ffmpegOk || encoded.toString().endsWith(".avi")) {
+                        throw e;
+                    }
+                    // 13 — OpenCV sans encodeur MP4 (build Linux d'openpnp, sans ffmpeg intégré) : le temporaire est
+                    // écrit en Motion-JPEG/AVI, qu'OpenCV sait toujours écrire ; ffmpeg le convertira en H.264.
+                    // Rien n'a été écrit : l'échec a lieu à l'ouverture du VideoWriter, avant la première image.
+                    encoded = encoded.resolveSibling("video-muette.avi");
+                    result = encode(input, encoded, progress, "Incrustation", overlay::apply);
+                }
             }
             if (plan != null && !plan.clips().isEmpty()) {
                 // 12 — étape 08 vers un fichier intermédiaire, puis mixage de la voix vers la vraie sortie.

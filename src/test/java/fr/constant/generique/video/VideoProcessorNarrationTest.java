@@ -35,9 +35,7 @@ class VideoProcessorNarrationTest {
         System.setProperty("java.awt.headless", "true");
         credits = Files.writeString(dir.resolve("g.txt"), "# Réalisation\nAlice\n\nBob\n");
         assumeTrue(FFMPEG.isAvailable(), "ffmpeg absent");
-        muette = dir.resolve("muette.mp4");
-        FFMPEG.run(List.of("-y", "-f", "lavfi", "-i", "color=c=0x202020:size=320x240:rate=25", "-t", "6",
-                "-pix_fmt", "yuv420p", muette.toString()));
+        muette = TestVideos.avi(FFMPEG, dir.resolve("muette.avi"), "color=c=0x202020:size=320x240:rate=25", null, 6);
     }
 
     private static VideoProcessor avecBips() {
@@ -65,7 +63,7 @@ class VideoProcessorNarrationTest {
         });
         // la vidéo d'origine est muette : la piste son finale ne contient que la voix (avertissement attendu)
         assertTrue(FFMPEG.hasAudio(out), "piste audio ajoutée par la narration");
-        assertEquals(150, VideoProcessor.probe(out).frameCount(), 2);
+        assertEquals(150, TestVideos.frameCount(out), 2);
         assertTrue(warnings.stream().anyMatch(w -> w.contains("pas de piste audio")), warnings.toString());
         // aucun fichier temporaire ne doit rester (vidéo muette, WAV...)
         try (var tmp = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {

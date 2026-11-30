@@ -44,11 +44,9 @@ class VideoProcessorOptionsTest {
         System.setProperty("java.awt.headless", "true");
         credits = Files.writeString(dir.resolve("g.txt"), "# Titre\nNom\n");
         assumeTrue(FFMPEG.isAvailable(), "ffmpeg absent");
-        video = dir.resolve("v.mp4");
         // fond gris uniforme (luminosité 128) + son : facile de mesurer l'assombrissement
-        FFMPEG.run(List.of("-y", "-f", "lavfi", "-i", "color=c=0x808080:size=320x240:rate=25",
-                "-f", "lavfi", "-i", "sine=frequency=440", "-t", "4", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                video.toString()));
+        video = TestVideos.avi(FFMPEG, dir.resolve("v.avi"), "color=c=0x808080:size=320x240:rate=25",
+                "sine=frequency=440", 4);
     }
 
     private static double luminosite(Mat bgr) {
