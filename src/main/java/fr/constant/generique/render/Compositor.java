@@ -42,6 +42,23 @@ public final class Compositor {
     }
 
     /**
+     * Étape 07 — COPIE (sans mélange) la partie visible du calque dans {@code viewportBgra}, un calque transparent
+     * de la taille de l'image. Même calcul d'intersection que overlayAt. Le résultat sera ensuite déformé.
+     */
+    public static void copyAt(Mat viewportBgra, Mat creditsBgra, int offsetY) {
+        int yStart = Math.max(0, offsetY);
+        int yEnd = Math.min(viewportBgra.rows(), offsetY + creditsBgra.rows());
+        if (yStart >= yEnd) {
+            return;
+        }
+        Mat target = viewportBgra.rowRange(yStart, yEnd);
+        Mat source = creditsBgra.rowRange(yStart - offsetY, yEnd - offsetY);
+        source.copyTo(target); // copie des pixels de source dans la zone partagée de viewport
+        target.release();
+        source.release();
+    }
+
+    /**
      * 06.4 — Mélange {@code overlayBgra} (4 canaux) sur {@code baseBgr} (3 canaux), de même taille.
      * Modifie {@code baseBgr} sur place.
      */

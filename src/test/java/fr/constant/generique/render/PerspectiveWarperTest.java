@@ -2,15 +2,18 @@ package fr.constant.generique.render;
 
 import fr.constant.generique.OpenCvLoader;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.opencv.core.Core;
+import org.opencv.core.CvType;
+import org.opencv.core.Mat;
+import org.opencv.core.Scalar;
 import org.opencv.core.MatOfPoint2f;
 import org.opencv.core.Point;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Disabled("Activer à l'étape 07 (docs/07-perspective.md)")
 class PerspectiveWarperTest {
 
     @BeforeAll
@@ -44,5 +47,32 @@ class PerspectiveWarperTest {
         Point tr = map(w, 1000, 0);
         assertEquals(400, tr.x - tl.x, 0.5);      // 40 % de la largeur
         assertEquals(500, (tl.x + tr.x) / 2, 0.5); // centré
+    }
+
+    private static int alpha(Mat bgra, int row, int col) {
+        byte[] px = new byte[4];
+        bgra.get(row, col, px);
+        return px[3] & 0xFF;
+    }
+
+    @Test
+    void calqueOpaqueDevientUnTrapezeQuiSEfface() {
+        try (PerspectiveWarper w = new PerspectiveWarper(200, 100, 0.4, 0.25)) {
+            Mat plein = new Mat(100, 200, CvType.CV_8UC4, new Scalar(255, 255, 255, 255));
+            Mat out = w.warp(plein);
+            assertEquals(255, alpha(out, 95, 20), "près du bas-gauche : couvert (au bord exact, l'interpolation donne un alpha partiel)");
+            assertEquals(255, alpha(out, 60, 100), "centre : couvert et hors zone de fondu");
+            assertEquals(0, alpha(out, 30, 5), "coin haut-gauche : hors du trapèze, transparent");
+            assertEquals(0, alpha(out, 0, 100), "toute première ligne : fondu à 0");
+            int milieuFondu = alpha(out, 12, 100);
+            assertTrue(milieuFondu > 60 && milieuFondu < 200, "à mi-fondu : partiellement transparent " + milieuFondu);
+            plein.release();
+        }
+    }
+
+    @Test
+    void parametresInvalides() {
+        assertThrows(IllegalArgumentException.class, () -> new PerspectiveWarper(200, 100, 0, 0.2));
+        assertThrows(IllegalArgumentException.class, () -> new PerspectiveWarper(200, 100, 0.5, 1));
     }
 }

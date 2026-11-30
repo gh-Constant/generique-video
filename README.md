@@ -58,7 +58,7 @@ Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [x] 04 — Calcul du défilement
 - [x] 05 — Rendu du texte
 - [x] 06 — Incrustation droite (premier rendu complet)
-- [ ] 07 — Effet de perspective
+- [x] 07 — Effet de perspective
 - [ ] 08 — Bande son (ffmpeg)
 - [ ] 09 — Interface JavaFX
 - [ ] 10 — Gestion des erreurs
