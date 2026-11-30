@@ -73,7 +73,8 @@ class VideoProcessorRenderTest {
     void leGeneriqueApparaitSeulementSurLaFin() throws Exception {
         Path out = dir.resolve("rendu.avi");
         // texte ~150 px, image 240 px, 300 px/s → ~1,3 s de défilement → commence vers 1,7 s (image 17)
-        RenderSettings s = RenderSettings.defaults(source, credits, out).withSpeed(300).withFontSize(30);
+        RenderSettings s = RenderSettings.defaults(source, credits, out).withSpeed(300).withFontSize(30)
+                .withKeepAudio(false); // vidéo de test sans son
         List<String> warnings = new ArrayList<>();
         new VideoProcessor().process(s, new ProgressListener() {
             public void onProgress(long f, long t, String m) { }
@@ -90,7 +91,7 @@ class VideoProcessorRenderTest {
 
     @Test
     void avertitSiLeGeneriqueEstTropLong() throws Exception {
-        RenderSettings s = RenderSettings.defaults(source, credits, dir.resolve("lent.avi")).withSpeed(20);
+        RenderSettings s = RenderSettings.defaults(source, credits, dir.resolve("lent.avi")).withSpeed(20).withKeepAudio(false);
         List<String> warnings = new ArrayList<>();
         new VideoProcessor().process(s, new ProgressListener() {
             public void onProgress(long f, long t, String m) { }

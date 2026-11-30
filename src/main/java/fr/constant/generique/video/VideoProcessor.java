@@ -1,6 +1,9 @@
 package fr.constant.generique.video;
 
+import fr.constant.generique.audio.AudioRemuxer;
+import fr.constant.generique.audio.FfmpegRunner;
 import fr.constant.generique.error.CodecIndisponibleException;
+import fr.constant.generique.error.FfmpegException;
 import fr.constant.generique.error.FichierIntrouvableException;
 import fr.constant.generique.error.GeneriqueException;
 import fr.constant.generique.error.SortieImpossibleException;
@@ -26,6 +29,17 @@ import java.nio.file.Path;
  * puis délègue le remux audio à ffmpeg. Voir docs/architecture.md pour le schéma complet.
  */
 public class VideoProcessor {
+
+    private final FfmpegRunner ffmpeg;
+
+    public VideoProcessor() {
+        this(new FfmpegRunner());
+    }
+
+    /** Permet d'injecter un FfmpegRunner (tests, chemin personnalisé). */
+    public VideoProcessor(FfmpegRunner ffmpeg) {
+        this.ffmpeg = ffmpeg;
+    }
 
     /**
      * Codecs essayés dans l'ordre pour un conteneur MP4/MOV (étape 03).
@@ -193,7 +207,7 @@ public class VideoProcessor {
         if (Math.abs(writtenFps - expected.fps()) > 0.01) {
             progress.onWarning(String.format(
                     "La vidéo a été écrite à %.2f images/s au lieu de %.3f (limite d'OpenCV) : elle durera %.2f s"
-                            + " au lieu de %.2f s. Ce décalage sera corrigé par ffmpeg (étape 08).",
+                            + " au lieu de %.2f s. Le rendu complet corrige ce décalage avec ffmpeg (s'il est installé).",
                     writtenFps, expected.fps(),
                     expected.frameCount() / writtenFps, expected.durationSeconds()));
         }
@@ -220,6 +234,14 @@ public class VideoProcessor {
         }
         if (!Files.isWritable(parent)) {
             throw new SortieImpossibleException("Pas le droit d'écrire dans le dossier « " + parent + " ».");
+        }
+        // Sur Mac, AVFoundation REFUSE d'écrire dans un fichier qui existe déjà (isOpened() faux, comme si aucun
+        // codec n'était disponible !). On supprime donc l'ancienne sortie : « écraser » devient explicite.
+        try {
+            Files.deleteIfExists(target);
+        } catch (IOException e) {
+            throw new SortieImpossibleException("Impossible de remplacer « " + target.getFileName()
+                    + " » (fichier ouvert dans un autre programme ?).", e);
         }
 
         // Le conteneur (extension) détermine les codecs possibles : MJPG ne va pas dans un .mp4.
@@ -252,26 +274,91 @@ public class VideoProcessor {
     }
 
     /**
-     * Étapes 06 → 08 — le rendu complet.
+     * Étapes 06 → 08 — le rendu complet : incrustation par OpenCV, puis finalisation par ffmpeg
+     * (son d'origine, correction de la cadence).
      * @return le chemin de la vidéo finale
      */
     public Path process(RenderSettings settings, ProgressListener progress) throws GeneriqueException {
+        Path input = settings.inputVideo();
+        Path output = settings.outputVideo();
+        if (output.toAbsolutePath().normalize().equals(input.toAbsolutePath().normalize())) {
+            throw new SortieImpossibleException("Le fichier de sortie doit être différent de la vidéo d'entrée.");
+        }
+
         // 06.5 — lire le générique AVANT d'ouvrir la vidéo : si le texte est absent ou vide,
         // on échoue immédiatement, sans avoir rien écrit.
         CreditsText credits = new CreditsReader().read(settings.creditsFile());
-        VideoInfo info = probe(settings.inputVideo());
+        VideoInfo info = probe(input);
 
-        // 06.6 — tout ce qui ne change pas d'une image à l'autre est préparé UNE fois dans CreditsOverlay :
-        // texte rendu, calque OpenCV, calcul du défilement. try-with-resources : close() libère les Mat.
-        try (CreditsOverlay overlay = new CreditsOverlay(settings, info, credits)) {
-            warnIfTruncated(overlay.scroll(), progress);
-            // 06.7 — la boucle commune, avec comme filtre « incruster le générique à l'instant t ».
-            // overlay::apply est une référence de méthode : elle « est » un FrameFilter.
-            encode(settings.inputVideo(), settings.outputVideo(), progress, "Incrustation", overlay::apply);
+        // 08 — ffmpeg est indispensable pour le son. On vérifie AVANT les minutes de rendu, pas après.
+        boolean ffmpegOk = ffmpeg.isAvailable();
+        if (settings.keepAudio() && !ffmpegOk) {
+            throw new FfmpegException("Conserver la bande son nécessite ffmpeg, introuvable sur cette machine."
+                    + " Installez-le (brew install ffmpeg) ou décochez « Conserver la bande son ».");
         }
-        // TODO étape 08 — si keepAudio : écrire dans un fichier temporaire puis AudioRemuxer vers la sortie
-        checkWrittenFps(settings.outputVideo(), info, progress);
-        return settings.outputVideo();
+
+        // 08 — avec ffmpeg, OpenCV écrit d'abord une vidéo TEMPORAIRE muette ; ffmpeg produira la vraie sortie.
+        Path encoded = ffmpegOk ? createTempVideo(output) : output;
+        try {
+            EncodeResult result;
+            // 06.6 — tout ce qui ne change pas d'une image à l'autre est préparé UNE fois dans CreditsOverlay.
+            try (CreditsOverlay overlay = new CreditsOverlay(settings, info, credits)) {
+                warnIfTruncated(overlay.scroll(), progress);
+                // 06.7 — la boucle commune, avec comme filtre « incruster le générique à l'instant t ».
+                result = encode(input, encoded, progress, "Incrustation", overlay::apply);
+            }
+            if (ffmpegOk) {
+                finishWithFfmpeg(settings, result, encoded, progress);
+            } else {
+                checkWrittenFps(output, info, progress);
+            }
+        } finally {
+            // 08 — le temporaire est supprimé dans tous les cas (succès, erreur, annulation).
+            if (ffmpegOk) {
+                deleteQuietly(encoded);
+                deleteQuietly(encoded.getParent()); // le dossier temporaire, désormais vide
+            }
+        }
+        return output;
+    }
+
+    /** 08 — Finalisation : son d'origine (si demandé et présent), cadence corrigée, H.264 garanti. */
+    private void finishWithFfmpeg(RenderSettings settings, EncodeResult result, Path encoded,
+                                  ProgressListener progress) throws GeneriqueException {
+        progress.onProgress(result.frames(), result.frames(), "Finalisation avec ffmpeg…");
+
+        // 08.8 — cadence réellement écrite par OpenCV (29 au lieu de 29,97 sur Mac, voir étape 03).
+        double writtenFps = probe(encoded).fps();
+        double timeScale = Math.abs(writtenFps - result.info().fps()) > 0.01
+                ? writtenFps / result.info().fps()
+                : 1.0;
+
+        Path audioSource = null;
+        if (settings.keepAudio()) {
+            if (ffmpeg.hasAudio(settings.inputVideo())) {
+                audioSource = settings.inputVideo();
+            } else {
+                progress.onWarning("La vidéo d'origine n'a pas de piste audio : la vidéo finale sera muette.");
+            }
+        }
+        // H.264 (avc1) se recopie tel quel ; mp4v (Linux/Windows sans H.264 dans OpenCV) est ré-encodé en H.264.
+        String name = settings.outputVideo().getFileName().toString().toLowerCase();
+        boolean reencode = !"avc1".equals(result.fourcc()) && (name.endsWith(".mp4") || name.endsWith(".mov"));
+        new AudioRemuxer(ffmpeg).remux(encoded, audioSource, settings.outputVideo(), reencode, timeScale);
+    }
+
+    /**
+     * Fichier temporaire avec la bonne extension (le conteneur détermine les codecs possibles).
+     * Il est placé dans un DOSSIER temporaire et n'existe pas encore : AVFoundation refuse d'écrire
+     * dans un fichier existant (même vide), ce que ferait Files.createTempFile.
+     */
+    private static Path createTempVideo(Path output) throws SortieImpossibleException {
+        String ext = output.getFileName().toString().toLowerCase().endsWith(".avi") ? ".avi" : ".mp4";
+        try {
+            return Files.createTempDirectory("generique-").resolve("video-muette" + ext);
+        } catch (IOException e) {
+            throw new SortieImpossibleException("Impossible de créer un fichier temporaire.", e);
+        }
     }
 
     /** Prévient si le générique ne tiendra pas en entier dans la vidéo à cette vitesse. */

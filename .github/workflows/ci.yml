@@ -15,5 +15,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      - name: Installer ffmpeg (tests de l'étape 08)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Compiler et lancer les tests
         run: mvn -B verify

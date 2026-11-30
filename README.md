@@ -59,7 +59,7 @@ Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [x] 05 — Rendu du texte
 - [x] 06 — Incrustation droite (premier rendu complet)
 - [x] 07 — Effet de perspective
-- [ ] 08 — Bande son (ffmpeg)
+- [x] 08 — Bande son (ffmpeg)
 - [ ] 09 — Interface JavaFX
 - [ ] 10 — Gestion des erreurs
 - [ ] 11 — Options (couleur, police, fondu, formats, sauvegarde)

@@ -33,7 +33,7 @@ Une étape = une branche `etape-NN-nom`, un commit par case cochée, une PR vers
 - [x] **05** Rendu du texte en image
 - [x] **06** Incrustation droite → premier rendu complet
 - [x] **07** Effet de perspective
-- [ ] **08** Bande son avec ffmpeg
+- [x] **08** Bande son avec ffmpeg
 - [ ] **09** Interface JavaFX non bloquante
 - [ ] **10** Gestion des erreurs et messages
 - [ ] **11** Options du sujet
