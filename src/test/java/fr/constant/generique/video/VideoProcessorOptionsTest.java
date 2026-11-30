@@ -47,6 +47,7 @@ class VideoProcessorOptionsTest {
         // fond gris uniforme (luminosité 128) + son : facile de mesurer l'assombrissement
         video = TestVideos.avi(FFMPEG, dir.resolve("v.avi"), "color=c=0x808080:size=320x240:rate=25",
                 "sine=frequency=440", 4);
+        assumeTrue(TestVideos.openable(video), "cet OpenCV ne lit pas un AVI avec son (build Linux sans ffmpeg)");
     }
 
     private static double luminosite(Mat bgr) {

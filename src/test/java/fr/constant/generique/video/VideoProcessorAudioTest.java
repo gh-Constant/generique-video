@@ -57,6 +57,7 @@ class VideoProcessorAudioTest {
     @Test
     void sonConserveEtCadenceCorrigee() throws Exception {
         assumeTrue(FFMPEG.isAvailable(), "ffmpeg absent");
+        assumeTrue(TestVideos.openable(avecSon), "cet OpenCV ne lit pas un AVI avec son (build Linux sans ffmpeg)");
         Path out = dir.resolve("final.mp4");
         List<String> w = render(RenderSettings.defaults(avecSon, credits, out).withSpeed(400), new VideoProcessor());
 

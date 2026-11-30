@@ -37,6 +37,20 @@ final class TestVideos {
     }
 
     /**
+     * Vrai si OpenCV sait ouvrir cette vidéo ICI. Sous Linux, le lecteur MJPEG intégré d'OpenCV (openpnp, sans
+     * ffmpeg) refuse un AVI qui contient AUSSI une piste son : les tests qui ont besoin d'une entrée avec son sont
+     * alors sautés (assumeTrue) au lieu d'échouer. Ils tournent sur Mac et Windows.
+     */
+    static boolean openable(Path video) {
+        try {
+            VideoProcessor.probe(video);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * Nombre d'images d'une vidéo, compté par ffprobe. Les SORTIES sont en H.264, qu'OpenCV ne sait pas forcément
      * relire (Linux) : on les vérifie donc avec ffprobe, l'outil de référence.
      */
