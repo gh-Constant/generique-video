@@ -1,7 +1,10 @@
 package fr.constant.generique;
 
 import fr.constant.generique.error.GeneriqueException;
+import fr.constant.generique.io.CreditsReader;
+import fr.constant.generique.model.CreditLine;
 import fr.constant.generique.model.CreditsMode;
+import fr.constant.generique.model.CreditsText;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
 import fr.constant.generique.video.VideoProcessor;
@@ -14,6 +17,7 @@ import java.util.Arrays;
  *
  * <pre>
  * mvn -q compile exec:java -Dexec.args="info samples/videos/test.mp4"
+ * mvn -q compile exec:java -Dexec.args="credits samples/credits/generique-long.txt"
  * mvn -q compile exec:java -Dexec.args="copy samples/videos/test.mp4 out/copie.mp4"
  * mvn -q compile exec:java -Dexec.args="render samples/videos/test-audio.mp4 samples/credits/generique-court.txt out/rendu.mp4 --perspective --speed 80 --font 40"
  * </pre>
@@ -34,6 +38,7 @@ public final class CliMain {
         try {
             switch (args[0]) {
                 case "info" -> info(args);
+                case "credits" -> credits(args);
                 case "copy" -> copy(args);
                 case "render" -> render(args);
                 default -> usage();
@@ -51,6 +56,18 @@ public final class CliMain {
         requireArgs(args, 2);
         VideoInfo info = VideoProcessor.probe(Path.of(args[1]));
         System.out.println(info);
+    }
+
+    /** Affiche le générique tel qu'il a été compris : [T] = titre, · = ligne vide (espacement). */
+    private static void credits(String[] args) throws GeneriqueException {
+        requireArgs(args, 2);
+        CreditsText text = new CreditsReader().read(Path.of(args[1]));
+        for (CreditLine line : text.lines()) {
+            String marque = line.title() ? "[T]" : line.isBlank() ? " · " : "   ";
+            System.out.println(marque + " " + line.text());
+        }
+        System.out.println("→ " + text.lines().size() + " lignes, dont "
+                + text.spokenLines().size() + " avec du texte");
     }
 
     private static void copy(String[] args) throws GeneriqueException {
@@ -90,6 +107,7 @@ public final class CliMain {
         System.out.println("""
                 Usage :
                   info   <video>                       affiche largeur, hauteur, fps, nb de frames
+                  credits <generique.txt>              affiche le générique tel qu'il est compris (étape 02)
                   copy   <video> <sortie>              recopie la vidéo image par image (étape 03)
                   render <video> <generique.txt> <sortie> [--perspective|--straight] [--speed px/s] [--font px] [--no-audio]
                 """);

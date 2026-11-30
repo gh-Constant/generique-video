@@ -26,8 +26,8 @@ Une étape = une branche `etape-NN-nom`, un commit par case cochée, une PR vers
 ## Checklist maître
 
 - [x] **00** Setup (fait)
-- [ ] **01** Lire une vidéo
-- [ ] **02** Lire le fichier de générique
+- [x] **01** Lire une vidéo
+- [x] **02** Lire le fichier de générique
 - [ ] **03** Recopier une vidéo frame par frame
 - [ ] **04** Calcul du défilement
 - [ ] **05** Rendu du texte en image
