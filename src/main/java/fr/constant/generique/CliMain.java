@@ -15,6 +15,10 @@ import org.opencv.core.Mat;
 import org.opencv.imgcodecs.Imgcodecs;
 import fr.constant.generique.video.ProgressListener;
 import fr.constant.generique.video.VideoProcessor;
+import fr.constant.generique.voice.CloneVoiceEngine;
+import fr.constant.generique.voice.PiperVoiceEngine;
+import fr.constant.generique.voice.SayVoiceEngine;
+import fr.constant.generique.voice.VoiceEngine;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -150,6 +154,9 @@ public final class CliMain {
         requireArgs(args, 4);
         RenderSettings s = RenderSettings.defaults(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]));
         String[] options = Arrays.copyOfRange(args, 4, args.length);
+        VideoProcessor processor = new VideoProcessor();
+        String narration = null;
+        boolean consent = false;
         for (int i = 0; i < options.length; i++) {
             switch (options[i]) {
                 case "--perspective" -> s = s.withMode(CreditsMode.PERSPECTIVE);
@@ -160,11 +167,51 @@ public final class CliMain {
                 case "--darken" -> s = s.withDarkenVideo(true);
                 case "--color" -> s = s.withTextColor(java.awt.Color.decode(options[++i]));
                 case "--font-family" -> s = s.withFontFamily(options[++i]);
+                case "--narration" -> narration = options[++i];
+                case "--accord" -> consent = true;
                 default -> throw new IllegalArgumentException("Option inconnue : " + options[i]);
             }
         }
-        Path result = new VideoProcessor().process(s, CONSOLE);
+        if (narration != null) {
+            processor.setVoiceEngine(voiceEngine(narration, consent));
+            s = s.withNarration(true);
+        }
+        long start = System.nanoTime();
+        Path result = processor.process(s, CONSOLE);
+        System.out.printf("%nVidéo écrite en %.1f s%n", (System.nanoTime() - start) / 1e9);
         System.out.println("\nVidéo écrite : " + result.toAbsolutePath());
+    }
+
+    /**
+     * 12 — « say », « say:Amélie », « test », « xtts:voice/refs/moi.wav », « f5:… », « piper:voice/models/x.onnx ».
+     * Le clonage exige --accord : on rappelle à chaque fois qu'il faut le consentement de la personne enregistrée.
+     */
+    private static VoiceEngine voiceEngine(String spec, boolean consent) throws GeneriqueException {
+        String kind = spec.contains(":") ? spec.substring(0, spec.indexOf(':')) : spec;
+        String arg = spec.contains(":") ? spec.substring(spec.indexOf(':') + 1) : null;
+        return switch (kind) {
+            case "say" -> {
+                SayVoiceEngine engine = arg != null ? new SayVoiceEngine(arg) : SayVoiceEngine.french();
+                if (engine == null) {
+                    throw new GeneriqueException("Aucune voix française « say » sur cette machine (macOS uniquement).");
+                }
+                yield engine;
+            }
+            case "test" -> new CloneVoiceEngine(CloneVoiceEngine.defaultPython(), CloneVoiceEngine.defaultScript(),
+                    null, "test");
+            case "xtts", "f5" -> {
+                if (arg == null || !consent) {
+                    throw new GeneriqueException("Le clonage de voix demande un échantillon (" + kind
+                            + ":chemin.wav) ET l'option --accord : uniquement la voix d'une personne qui a donné"
+                            + " son accord.");
+                }
+                yield new CloneVoiceEngine(CloneVoiceEngine.defaultPython(), CloneVoiceEngine.defaultScript(),
+                        Path.of(arg), kind);
+            }
+            case "piper" -> new PiperVoiceEngine(PiperVoiceEngine.defaultExecutable(),
+                    Path.of(arg == null ? "voice/models/fr_FR.onnx" : arg));
+            default -> throw new IllegalArgumentException("Moteur de voix inconnu : " + kind);
+        };
     }
 
     private static void requireArgs(String[] args, int n) {
@@ -184,6 +231,7 @@ public final class CliMain {
                   copy   <video> <sortie>              recopie la vidéo image par image (étape 03)
                   render <video> <generique.txt> <sortie> [--perspective|--straight] [--speed px/s] [--font px] [--no-audio]
                          [--darken] [--color #RRGGBB] [--font-family nom]   (sortie .mp4 .mov .avi .webm .gif)
+                         [--narration say|say:Voix|test|xtts:ref.wav|f5:ref.wav|piper:modele.onnx] [--accord]
                 """);
     }
 }

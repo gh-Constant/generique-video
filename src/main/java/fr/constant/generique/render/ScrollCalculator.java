@@ -131,4 +131,8 @@ public class ScrollCalculator {
     public double speedPxPerSec() {
         return speedPxPerSec;
     }
+
+    public double videoDuration() {
+        return videoDuration;
+    }
 }

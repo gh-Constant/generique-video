@@ -35,6 +35,15 @@ public final class DevRun {
                 case "--straight" -> view.straightRadio.setSelected(true);
                 case "--no-audio" -> view.audioCheck.setSelected(false);
                 case "--darken" -> view.darkenCheck.setSelected(true);
+                case "--narration" -> {
+                    view.narrationCheck.setSelected(true);
+                    // un mot-clé sans espace (les arguments de javafx.args sont découpés sur les espaces)
+                    view.voiceCombo.setValue(switch (args.get(++i)) {
+                        case "say" -> MainView.VOICE_SAY;
+                        case "xtts" -> MainView.VOICE_XTTS;
+                        default -> MainView.VOICE_TEST;
+                    });
+                }
                 case "--preview" -> preview = Double.parseDouble(args.get(++i));
                 default -> System.err.println("Option ignorée : " + args.get(i));
             }

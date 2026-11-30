@@ -9,6 +9,10 @@ import fr.constant.generique.model.VideoInfo;
 import fr.constant.generique.render.ImageConverter;
 import fr.constant.generique.settings.SettingsStore;
 import fr.constant.generique.video.VideoProcessor;
+import fr.constant.generique.voice.CloneVoiceEngine;
+import fr.constant.generique.voice.PiperVoiceEngine;
+import fr.constant.generique.voice.SayVoiceEngine;
+import fr.constant.generique.voice.VoiceEngine;
 import javafx.concurrent.Task;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
@@ -104,6 +108,18 @@ public class MainView {
     final ImageView previewImage = new ImageView();
     final TitledPane previewPane = new TitledPane();
     private final SettingsStore settingsStore = new SettingsStore();
+    // Étape 12 — narration.
+    final CheckBox narrationCheck = new CheckBox("Lire le générique à voix haute");
+    final ComboBox<String> voiceCombo = new ComboBox<>();
+    final TextField referenceField = readOnlyField("Échantillon WAV de la voix à cloner (10–30 s)");
+    final CheckBox consentCheck = new CheckBox("J'ai l'accord de la personne enregistrée");
+    static final String VOICE_SAY = "Voix macOS (say)";
+    static final String VOICE_XTTS = "Voix clonée — XTTS-v2";
+    static final String VOICE_F5 = "Voix clonée — F5-TTS";
+    static final String VOICE_PIPER = "Piper (modèle dans voice/models)";
+    static final String VOICE_TEST = "Bips de test (sans IA)";
+    /** Moteur choisi au lancement, transmis au VideoProcessor. */
+    private VoiceEngine selectedVoice;
     /** Formats proposés : libellé → extension de fichier (le format est déduit de l'extension). */
     static final List<String[]> FORMATS = List.of(
             new String[]{"MP4 (H.264)", "mp4"}, new String[]{"MOV (H.264)", "mov"},
@@ -172,6 +188,20 @@ public class MainView {
         Button loadSettings = new Button("Charger des réglages…");
         loadSettings.setOnAction(e -> loadSettingsFrom());
         grid.addRow(row++, new Label("Format"), new HBox(10, formatCombo, saveSettings, loadSettings));
+        // 12 — narration : moteur de voix, puis (pour le clonage seulement) échantillon + consentement.
+        voiceCombo.getItems().setAll(VOICE_SAY, VOICE_XTTS, VOICE_F5, VOICE_PIPER, VOICE_TEST);
+        voiceCombo.setValue(SayVoiceEngine.french() != null ? VOICE_SAY : VOICE_TEST);
+        voiceCombo.disableProperty().bind(narrationCheck.selectedProperty().not());
+        grid.addRow(row++, new Label("Narration IA"), new HBox(10, narrationCheck, voiceCombo));
+        // Les contrôles du clonage ne sont actifs que si on clone une voix : on lie leur état au choix.
+        BooleanBinding notCloning = narrationCheck.selectedProperty().not().or(Bindings.createBooleanBinding(
+                () -> !isCloning(voiceCombo.getValue()), voiceCombo.valueProperty()));
+        Button chooseReference = chooseButton(this::chooseReference);
+        referenceField.disableProperty().bind(notCloning);
+        chooseReference.disableProperty().bind(notCloning);
+        consentCheck.disableProperty().bind(notCloning);
+        HBox.setHgrow(referenceField, Priority.ALWAYS);
+        grid.addRow(row++, new Label("Voix clonée"), new HBox(10, referenceField, consentCheck), chooseReference);
 
         // Boutons d'action.
         launchButton.setDefaultButton(true);
@@ -295,6 +325,19 @@ public class MainView {
         return input.resolveSibling(base + "-generique.mp4");
     }
 
+    /** 12 — échantillon de la voix à cloner. */
+    private void chooseReference() {
+        File f = chooser("Choisir l'échantillon de voix (WAV)",
+                new FileChooser.ExtensionFilter("Son WAV", "*.wav")).showOpenDialog(stage);
+        if (f != null) {
+            referenceField.setText(f.getAbsolutePath());
+        }
+    }
+
+    static boolean isCloning(String voice) {
+        return VOICE_XTTS.equals(voice) || VOICE_F5.equals(voice);
+    }
+
     private FileChooser chooser(String title, FileChooser.ExtensionFilter... filters) {
         FileChooser fc = new FileChooser();
         fc.setTitle(title);
@@ -315,11 +358,66 @@ public class MainView {
     void launch() {
         RenderSettings settings = readSettings();
         String problem = validate(settings);
+        if (problem == null && settings.narration()) {
+            problem = validateVoice(voiceCombo.getValue(), referenceField.getText(), consentCheck.isSelected());
+        }
+        if (problem == null && settings.narration()) {
+            selectedVoice = createVoiceEngine();
+            if (selectedVoice == null || !selectedVoice.isAvailable()) {
+                problem = "Le moteur « " + voiceCombo.getValue() + " » n'est pas installé sur cette machine."
+                        + " Choisissez « " + VOICE_SAY + " » ou voir voice/README.md pour installer la voix clonée.";
+            }
+        }
         if (problem != null) {
             Dialogs.warning(stage, "Impossible de lancer le rendu", problem);
             return;
         }
         start(settings);
+    }
+
+    /**
+     * 12 — Règles de la narration, vérifiées AVANT de lancer. Le consentement n'est jamais mémorisé :
+     * il faut le confirmer à chaque utilisation d'une voix clonée.
+     */
+    static String validateVoice(String voice, String reference, boolean consent) {
+        if (!isCloning(voice)) {
+            return null;
+        }
+        if (reference == null || reference.isBlank() || !Files.isRegularFile(Path.of(reference))) {
+            return "Choisissez l'échantillon WAV de la voix à cloner (10 à 30 secondes de parole).";
+        }
+        if (!consent) {
+            return "Le clonage de voix n'est autorisé qu'avec l'accord de la personne enregistrée :"
+                    + " cochez « J'ai l'accord de la personne enregistrée ».";
+        }
+        return null;
+    }
+
+    /** 12 — Fabrique le moteur correspondant au choix de l'utilisateur (patron Stratégie). */
+    private VoiceEngine createVoiceEngine() {
+        String voice = voiceCombo.getValue();
+        if (VOICE_SAY.equals(voice)) {
+            return SayVoiceEngine.french();
+        }
+        if (isCloning(voice)) {
+            return new CloneVoiceEngine(CloneVoiceEngine.defaultPython(), CloneVoiceEngine.defaultScript(),
+                    Path.of(referenceField.getText()), VOICE_XTTS.equals(voice) ? "xtts" : "f5");
+        }
+        if (VOICE_PIPER.equals(voice)) {
+            return new PiperVoiceEngine(PiperVoiceEngine.defaultExecutable(), firstPiperModel());
+        }
+        return new CloneVoiceEngine(CloneVoiceEngine.defaultPython(), CloneVoiceEngine.defaultScript(), null, "test");
+    }
+
+    /** Premier modèle .onnx trouvé dans voice/models (ou un chemin inexistant : le moteur sera « indisponible »). */
+    private static Path firstPiperModel() {
+        Path dir = Path.of("voice", "models");
+        try (var files = Files.list(dir)) {
+            return files.filter(f -> f.toString().endsWith(".onnx")).sorted().findFirst()
+                    .orElse(dir.resolve("absent.onnx"));
+        } catch (java.io.IOException e) {
+            return dir.resolve("absent.onnx");
+        }
     }
 
     /** 10 — Vérifications AVANT de lancer, avec un message qui dit quoi corriger. null = tout va bien. */
@@ -352,7 +450,8 @@ public class MainView {
                 .withKeepAudio(audioCheck.isSelected())
                 .withTextColor(toAwt(colorPicker.getValue()))
                 .withFontFamily(fontCombo.getValue())
-                .withDarkenVideo(darkenCheck.isSelected());
+                .withDarkenVideo(darkenCheck.isSelected())
+                .withNarration(narrationCheck.isSelected());
     }
 
     /** 11.5 — L'inverse de readSettings : remplit les contrôles à partir de réglages chargés. */
@@ -375,6 +474,7 @@ public class MainView {
         colorPicker.setValue(toFx(s.textColor()));
         fontCombo.setValue(s.fontFamily());
         darkenCheck.setSelected(s.darkenVideo());
+        narrationCheck.setSelected(s.narration());
     }
 
     private void saveSettingsAs() {
@@ -478,7 +578,9 @@ public class MainView {
         openButton.setDisable(true);
         Instant startTime = Instant.now();
 
-        RenderTask task = new RenderTask(settings, new VideoProcessor(), this::addMessage);
+        VideoProcessor processor = new VideoProcessor();
+        processor.setVoiceEngine(selectedVoice); // 12 — ignoré si la narration n'est pas demandée
+        RenderTask task = new RenderTask(settings, processor, this::addMessage);
         currentTask = task;
 
         // Liaisons : la barre et le texte d'état suivent la tâche ; le formulaire est grisé pendant le rendu.

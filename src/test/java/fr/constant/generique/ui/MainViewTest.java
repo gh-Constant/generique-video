@@ -41,4 +41,13 @@ class MainViewTest {
         assertEquals("Fichier absent", Dialogs.userMessage(new fr.constant.generique.error.GeneriqueException("Fichier absent")));
         assertTrue(Dialogs.userMessage(new NullPointerException()).startsWith("Erreur inattendue"));
     }
+
+    @Test
+    void narrationClonageExigeEchantillonEtAccord(@TempDir Path dir) throws Exception {
+        Path ref = Files.writeString(dir.resolve("moi.wav"), "x");
+        assertNull(MainView.validateVoice(MainView.VOICE_SAY, "", false), "say : rien à fournir");
+        assertTrue(MainView.validateVoice(MainView.VOICE_XTTS, "", true).contains("échantillon"));
+        assertTrue(MainView.validateVoice(MainView.VOICE_XTTS, ref.toString(), false).contains("accord"));
+        assertNull(MainView.validateVoice(MainView.VOICE_XTTS, ref.toString(), true));
+    }
 }

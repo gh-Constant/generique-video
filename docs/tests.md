@@ -56,6 +56,10 @@ conservation de la bande son, vidéo sans piste audio. Remplir au fur et à mesu
 | `PerspectiveWarperTest` | coins du trapèze, zone transparente hors trapèze, fondu, paramètres invalides | ✅ |
 | `SettingsStoreTest` | réglages enregistrés puis relus à l'identique, clés absentes/invalides → défauts | ✅ |
 | `VideoProcessorOptionsTest` | aperçu + assombrissement, export WebM (vp9 + opus), export GIF (sans son) | ✅ |
+| `NarrationPlannerTest` | instant de lecture de chaque ligne, chevauchements, vitesse max, lignes après la fin | ✅ |
+| `VoiceEnginesTest` | JSON, moteur `test` Python, clonage sans échantillon, annulation, `say`, Piper absent | ✅ |
+| `NarrationMixerTest` | graphe de filtres ffmpeg (avec/sans son, mono), Opus en WebM, mixage réel à la bonne durée | ✅ |
+| `VideoProcessorNarrationTest` | rendu complet avec voix, refus sans moteur, GIF sans narration | ✅ |
 
 ## Commandes utiles
 ```bash

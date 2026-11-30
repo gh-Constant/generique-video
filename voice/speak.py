@@ -4,7 +4,11 @@
 Lit une liste de lignes (JSON), produit un WAV par ligne dans --out-dir et un manifest.json :
     [{"text": "...", "wav": "out/001.wav", "duration": 2.41}, ...]
 
-Squelette : load_engine() et synthesize_line() sont à écrire (voir docs/12-voix-ia.md).
+Moteurs :
+    xtts  XTTS-v2 (paquet coqui-tts) : clonage zero-shot multilingue, français inclus ;
+    f5    F5-TTS (paquet f5-tts) : clonage zero-shot (le modèle de base est surtout anglais/chinois) ;
+    test  bips sinusoïdaux, bibliothèque standard uniquement : sert à tester le dialogue Java <-> Python
+          sans télécharger de modèle (utilisé par les tests JUnit).
 Usage :
     voice/.venv/bin/python voice/speak.py --engine xtts --ref voice/refs/moi.wav \
         --lang fr --in work/lignes.json --out-dir work/
@@ -14,6 +18,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import struct
 import sys
 import wave
 from pathlib import Path
@@ -27,10 +33,10 @@ def fail(message: str, code: int = 1) -> None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Synthèse vocale locale (batch) du générique.")
-    parser.add_argument("--engine", choices=["xtts", "f5"], default="xtts",
-                        help="modèle de clonage zero-shot à utiliser")
-    parser.add_argument("--ref", required=True, type=Path,
-                        help="échantillon WAV de la voix à cloner (consentement obligatoire)")
+    parser.add_argument("--engine", choices=["xtts", "f5", "test"], default="xtts",
+                        help="modèle de clonage zero-shot à utiliser (test = bips, sans modèle)")
+    parser.add_argument("--ref", type=Path,
+                        help="échantillon WAV de la voix à cloner (consentement obligatoire ; inutile pour test)")
     parser.add_argument("--lang", default="fr", help="langue du texte (défaut : fr)")
     parser.add_argument("--in", dest="input", required=True, type=Path,
                         help="fichier JSON contenant une liste de chaînes")
@@ -56,26 +62,62 @@ def read_lines(path: Path) -> list[str]:
 
 
 def load_engine(engine: str, lang: str):
-    """Charge le modèle UNE seule fois et le renvoie.
+    """Charge le modèle UNE seule fois (plusieurs secondes) et le renvoie.
 
-    Indices XTTS-v2 (paquet coqui-tts) :
+    Les imports sont faits ICI et pas en haut du fichier : le moteur « test » doit marcher sans torch installé.
+    """
+    if engine == "test":
+        return None
+    if engine == "xtts":
+        import torch
         from TTS.api import TTS
-        tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2")
-        # optionnel : tts.to("mps") ou tts.to("cpu") selon ce qui marche sur ta machine
-        return tts
+        # Apple Silicon : XTTS ne marche pas bien sur « mps » ; le CPU est fiable (≈ 1 à 3 s par ligne).
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        return TTS("tts_models/multilingual/multi-dataset/xtts_v2").to(device)
+    if engine == "f5":
+        from f5_tts.api import F5TTS
+        return F5TTS()
+    fail(f"moteur inconnu : {engine}")
 
-    Indices F5-TTS : voir la documentation du paquet f5-tts (API Python F5TTS().infer(...)).
+
+def synthesize_line(model, engine: str, text: str, ref: Path | None, lang: str, out_wav: Path) -> None:
+    """Génère out_wav (WAV PCM 16 bits mono) pour une ligne de texte avec la voix de ref.
+
+    On écrit TOUJOURS du PCM 16 bits : c'est ce que Java (javax.sound) sait lire pour mesurer la durée.
     """
-    raise NotImplementedError("TODO étape 12.2 — voir docs/12-voix-ia.md")
+    if engine == "test":
+        write_beep(text, out_wav)
+        return
+    import soundfile as sf
+    if engine == "xtts":
+        # tts() renvoie la liste des échantillons (float entre -1 et 1) ; on choisit nous-mêmes le format d'écriture.
+        samples = model.tts(text=text, speaker_wav=str(ref), language=lang)
+        rate = model.synthesizer.output_sample_rate  # 24 000 Hz pour XTTS-v2
+        sf.write(str(out_wav), samples, rate, subtype="PCM_16")
+    elif engine == "f5":
+        # ref_text="" : F5 transcrit lui-même l'échantillon (Whisper) pour aligner voix et texte.
+        samples, rate, _ = model.infer(ref_file=str(ref), ref_text="", gen_text=text)
+        sf.write(str(out_wav), samples, rate, subtype="PCM_16")
 
 
-def synthesize_line(model, engine: str, text: str, ref: Path, lang: str, out_wav: Path) -> None:
-    """Génère out_wav pour une ligne de texte avec la voix de ref.
+def write_beep(text: str, out_wav: Path, rate: int = 22050) -> None:
+    """Moteur « test » : un bip dont la durée dépend de la longueur du texte (0,05 s par caractère, 0,3 à 3 s).
 
-    Indice XTTS-v2 :
-        model.tts_to_file(text=text, speaker_wav=str(ref), language=lang, file_path=str(out_wav))
+    Assez pour vérifier toute la chaîne (durées, planification, mixage) de façon reproductible.
     """
-    raise NotImplementedError("TODO étape 12.2 — voir docs/12-voix-ia.md")
+    duration = min(3.0, max(0.3, 0.05 * len(text)))
+    n = int(duration * rate)
+    frames = bytearray()
+    for i in range(n):
+        # Sinus à 660 Hz, amplitude 0,3, avec 10 ms de fondu au début et à la fin (sinon « clic »).
+        envelope = min(1.0, i / (0.01 * rate), (n - i) / (0.01 * rate))
+        value = int(32767 * 0.3 * envelope * math.sin(2 * math.pi * 660 * i / rate))
+        frames += struct.pack("<h", value)  # entier 16 bits signé, little-endian = PCM 16 bits
+    with wave.open(str(out_wav), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
 
 
 def wav_duration(path: Path) -> float:
@@ -95,8 +137,8 @@ def write_manifest(out_dir: Path, entries: list[dict]) -> Path:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
-    if not args.ref.is_file():
-        fail(f"échantillon de voix introuvable : {args.ref}")
+    if args.engine != "test" and (args.ref is None or not args.ref.is_file()):
+        fail(f"échantillon de voix introuvable : {args.ref} (option --ref obligatoire pour cloner une voix)")
     lines = read_lines(args.input)
     try:
         args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -111,8 +153,6 @@ def main(argv: list[str] | None = None) -> int:
             synthesize_line(model, args.engine, text, args.ref, args.lang, out_wav)
             entries.append({"text": text, "wav": str(out_wav), "duration": round(wav_duration(out_wav), 3)})
             print(f"{i}/{len(lines)} {text}", flush=True)
-    except NotImplementedError as e:
-        fail(f"pas encore implémenté → {e}", code=2)
     except ImportError as e:
         fail(f"bibliothèque manquante ({e}). Installer : voice/.venv/bin/pip install -r voice/requirements.txt")
 

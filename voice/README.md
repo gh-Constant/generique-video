@@ -4,10 +4,19 @@ Ce dossier contient la partie **Python** de la narration : un petit script, `spe
 une liste de lignes en fichiers WAV avec une voix **clonée localement** (XTTS-v2 ou F5-TTS).
 Le programme Java (`CloneVoiceEngine`) l'appelle comme il appelle ffmpeg.
 
-> `speak.py` est un **squelette** : la lecture des arguments, du JSON et l'écriture du manifeste
-> fonctionnent ; le chargement du modèle et la synthèse sont des `TODO` à écrire à l'étape 12
-> (voir [docs/12-voix-ia.md](../docs/12-voix-ia.md) et
-> [docs/notions/tts-local-et-clonage.md](../docs/notions/tts-local-et-clonage.md)).
+> `speak.py` gère trois moteurs : `xtts` (XTTS-v2), `f5` (F5-TTS) et `test` (des bips, **sans IA ni
+> installation**, pour tester le dialogue Java ↔ Python). Explications : [docs/12-voix-ia.md](../docs/12-voix-ia.md)
+> et [docs/notions/tts-local-et-clonage.md](../docs/notions/tts-local-et-clonage.md).
+>
+> ⚠ `xtts` et `f5` ont été écrits d'après la documentation de leurs bibliothèques mais **n'ont pas encore été
+> essayés** (installation de plusieurs Go). Le moteur `test` et toute la chaîne Java sont testés.
+
+Essai sans rien installer :
+
+```bash
+echo '["Réalisation", "Alice"]' > /tmp/lignes.json
+python3 voice/speak.py --engine test --in /tmp/lignes.json --out-dir /tmp/voix
+```
 
 ## Règle de consentement
 
@@ -71,8 +80,12 @@ Le modèle est chargé **une seule fois** pour toutes les lignes (c'est l'intér
 ## Côté Java
 
 `CloneVoiceEngine` écrit `lignes.json`, lance la commande ci-dessus avec `ProcessBuilder`
-(en lisant la sortie pour éviter tout blocage), vérifie le code de retour puis lit `manifest.json`
-pour construire les `SpokenLine`.
+(en lisant la sortie ligne par ligne : barre de progression + pas de blocage), vérifie le code de retour puis
+relit `001.wav`, `002.wav`… et mesure leur durée (le manifeste reste utile pour un humain).
+
+Depuis l'application : case « Narration IA » → « Voix clonée — XTTS-v2 », choisir l'échantillon et cocher
+« J'ai l'accord de la personne enregistrée ». En ligne de commande :
+`--narration xtts:voice/refs/moi.wav --accord`.
 
 ## Alternatives
 

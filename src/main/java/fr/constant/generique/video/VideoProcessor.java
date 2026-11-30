@@ -2,6 +2,7 @@ package fr.constant.generique.video;
 
 import fr.constant.generique.audio.AudioRemuxer;
 import fr.constant.generique.audio.FfmpegRunner;
+import fr.constant.generique.audio.NarrationMixer;
 import fr.constant.generique.error.CodecIndisponibleException;
 import fr.constant.generique.error.FfmpegException;
 import fr.constant.generique.error.FichierIntrouvableException;
@@ -15,6 +16,11 @@ import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
 import fr.constant.generique.render.CreditsOverlay;
 import fr.constant.generique.render.ScrollCalculator;
+import fr.constant.generique.voice.NarrationClip;
+import fr.constant.generique.voice.NarrationPlan;
+import fr.constant.generique.voice.NarrationPlanner;
+import fr.constant.generique.voice.SpokenLine;
+import fr.constant.generique.voice.VoiceEngine;
 import org.opencv.core.Mat;
 import org.opencv.core.Size;
 import org.opencv.videoio.VideoCapture;
@@ -24,6 +30,9 @@ import org.opencv.videoio.Videoio;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Chef d'orchestre du traitement : lit la vidéo image par image, incruste le générique, écrit la sortie,
@@ -32,6 +41,8 @@ import java.nio.file.Path;
 public class VideoProcessor {
 
     private final FfmpegRunner ffmpeg;
+    /** 12 — moteur de voix pour la narration (null = pas de narration possible). */
+    private VoiceEngine voiceEngine;
 
     public VideoProcessor() {
         this(new FfmpegRunner());
@@ -40,6 +51,11 @@ public class VideoProcessor {
     /** Permet d'injecter un FfmpegRunner (tests, chemin personnalisé). */
     public VideoProcessor(FfmpegRunner ffmpeg) {
         this.ffmpeg = ffmpeg;
+    }
+
+    /** 12 — choisit le moteur de voix utilisé quand {@code settings.narration()} est vrai. */
+    public void setVoiceEngine(VoiceEngine voiceEngine) {
+        this.voiceEngine = voiceEngine;
     }
 
     /**
@@ -315,29 +331,109 @@ public class VideoProcessor {
                     + " Installez-le (brew install ffmpeg) ou décochez « Conserver la bande son ».");
         }
 
+        // 12 — narration : tout ce qui pourrait l'empêcher est vérifié AVANT le rendu.
+        boolean narrate = checkNarration(settings, ffmpegOk, progress);
+
         // 08 — avec ffmpeg, OpenCV écrit d'abord une vidéo TEMPORAIRE muette ; ffmpeg produira la vraie sortie.
         Path encoded = ffmpegOk ? createTempVideo(output) : output;
         try {
             EncodeResult result;
+            NarrationPlan plan = null;
             // 06.6 — tout ce qui ne change pas d'une image à l'autre est préparé UNE fois dans CreditsOverlay.
             try (CreditsOverlay overlay = new CreditsOverlay(settings, info, credits)) {
                 warnIfTruncated(overlay.scroll(), progress);
+                if (narrate) {
+                    // 12 — la synthèse vocale est faite AVANT l'incrustation : si le moteur échoue, on le sait
+                    // tout de suite, sans avoir attendu tout le rendu vidéo.
+                    Path voiceDir = Files.createDirectories(encoded.getParent().resolve("voix"));
+                    List<SpokenLine> spoken = voiceEngine.synthesize(credits.spokenLines(), voiceDir, progress);
+                    plan = new NarrationPlanner(NarrationPlanner.DEFAULT_READING_LINE)
+                            .plan(spoken, overlay.rendered(), overlay.scroll());
+                    warnAboutPlan(plan, overlay.scroll(), progress);
+                }
                 // 06.7 — la boucle commune, avec comme filtre « incruster le générique à l'instant t ».
                 result = encode(input, encoded, progress, "Incrustation", overlay::apply);
             }
-            if (ffmpegOk) {
-                finishWithFfmpeg(settings, result, encoded, progress);
+            if (plan != null && !plan.clips().isEmpty()) {
+                // 12 — étape 08 vers un fichier intermédiaire, puis mixage de la voix vers la vraie sortie.
+                Path withoutVoice = encoded.resolveSibling("sans-voix." + AudioRemuxer.extension(output));
+                finishWithFfmpeg(settings, result, encoded, withoutVoice, progress);
+                progress.onProgress(-1, -1, "Mixage de la voix…");
+                new NarrationMixer(ffmpeg).mix(withoutVoice, plan.clips(), output, result.frames() / info.fps());
+            } else if (ffmpegOk) {
+                finishWithFfmpeg(settings, result, encoded, output, progress);
             } else {
                 checkWrittenFps(output, info, progress);
             }
+        } catch (IOException e) {
+            throw new SortieImpossibleException("Impossible de créer le dossier temporaire de la voix.", e);
         } finally {
-            // 08 — le temporaire est supprimé dans tous les cas (succès, erreur, annulation).
+            // 08 — le dossier temporaire (vidéo muette, WAV de la voix...) est supprimé dans tous les cas
+            // (succès, erreur, annulation).
             if (ffmpegOk) {
-                deleteQuietly(encoded);
-                deleteQuietly(encoded.getParent()); // le dossier temporaire, désormais vide
+                deleteRecursively(encoded.getParent());
             }
         }
         return output;
+    }
+
+    /**
+     * 12 — Vérifie, avant toute la durée du rendu, que la narration est possible.
+     *
+     * @return vrai s'il faut lire le générique à voix haute
+     */
+    private boolean checkNarration(RenderSettings settings, boolean ffmpegOk, ProgressListener progress)
+            throws GeneriqueException {
+        if (!settings.narration()) {
+            return false;
+        }
+        if (AudioRemuxer.extension(settings.outputVideo()).equals("gif")) {
+            progress.onWarning("Un GIF n'a pas de son : la narration est ignorée.");
+            return false;
+        }
+        if (!ffmpegOk) {
+            throw new FfmpegException("La narration nécessite ffmpeg (pour mixer la voix), introuvable sur cette"
+                    + " machine. Installez-le (brew install ffmpeg) ou décochez « Narration ».");
+        }
+        if (voiceEngine == null) {
+            throw new GeneriqueException("Narration demandée, mais aucun moteur de voix n'a été choisi.");
+        }
+        if (!voiceEngine.isAvailable()) {
+            throw new GeneriqueException("Le moteur de voix « " + voiceEngine.name() + " » n'est pas disponible"
+                    + " sur cette machine. Choisissez-en un autre (voir voice/README.md pour l'installation).");
+        }
+        return true;
+    }
+
+    /** 12.5 — Explique à l'utilisateur ce que la planification a dû adapter, et comment l'éviter. */
+    static void warnAboutPlan(NarrationPlan plan, ScrollCalculator scroll, ProgressListener progress) {
+        if (plan.shifted() > 0 && plan.maxSpeed() < scroll.speedPxPerSec()) {
+            progress.onWarning(String.format(
+                    "%d phrase(s) retardée(s) pour ne pas se chevaucher : la voix prend du retard sur le texte."
+                            + " Pour une lecture synchronisée, ralentissez à %.0f px/s au plus.",
+                    plan.shifted(), Math.floor(plan.maxSpeed())));
+        }
+        if (plan.dropped() > 0) {
+            progress.onWarning(plan.dropped() + " ligne(s) ne seront pas lues : elles arriveraient après la fin"
+                    + " de la vidéo.");
+        }
+        List<NarrationClip> clips = plan.clips();
+        if (!clips.isEmpty() && clips.get(clips.size() - 1).endSeconds() > scroll.videoDuration()) {
+            progress.onWarning("La dernière phrase lue sera coupée par la fin de la vidéo.");
+        }
+    }
+
+    /** Supprime un dossier et tout son contenu, sans jamais lever d'erreur (nettoyage de fin). */
+    private static void deleteRecursively(Path dir) {
+        if (dir == null || !Files.exists(dir)) {
+            return;
+        }
+        // On trie en ordre inverse pour supprimer le contenu AVANT le dossier qui le contient.
+        try (Stream<Path> paths = Files.walk(dir)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(VideoProcessor::deleteQuietly);
+        } catch (IOException e) {
+            // tant pis : le système videra le dossier temporaire tôt ou tard
+        }
     }
 
     /** Formats que seul ffmpeg sait écrire. */
@@ -373,7 +469,7 @@ public class VideoProcessor {
     }
 
     /** 08 — Finalisation : son d'origine (si demandé et présent), cadence corrigée, H.264 garanti. */
-    private void finishWithFfmpeg(RenderSettings settings, EncodeResult result, Path encoded,
+    private void finishWithFfmpeg(RenderSettings settings, EncodeResult result, Path encoded, Path target,
                                   ProgressListener progress) throws GeneriqueException {
         // Durée inconnue pour ffmpeg : par convention, -1 = progression « indéterminée » (barre animée).
         progress.onProgress(-1, -1, "Finalisation avec ffmpeg…");
@@ -395,7 +491,7 @@ public class VideoProcessor {
         // H.264 (avc1) se recopie tel quel ; mp4v (Linux/Windows sans H.264 dans OpenCV) est ré-encodé en H.264.
         String ext = AudioRemuxer.extension(settings.outputVideo());
         boolean reencode = !"avc1".equals(result.fourcc()) && (ext.equals("mp4") || ext.equals("mov"));
-        new AudioRemuxer(ffmpeg).remux(encoded, audioSource, settings.outputVideo(), reencode, timeScale);
+        new AudioRemuxer(ffmpeg).remux(encoded, audioSource, target, reencode, timeScale);
     }
 
     /**

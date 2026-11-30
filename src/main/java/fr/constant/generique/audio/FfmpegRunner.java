@@ -96,6 +96,24 @@ public class FfmpegRunner {
         return !r.output().isBlank();
     }
 
+    /**
+     * 12 — Nombre de canaux de la 1re piste audio (1 = mono, 2 = stéréo), 0 s'il n'y a pas de son.
+     * Sert au mixage de la voix : un son mono converti automatiquement en stéréo perd 3 dB.
+     */
+    public int audioChannels(Path video) throws FfmpegException {
+        Result r = exec(List.of(ffprobe, "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "stream=channels", "-of", "csv=p=0", video.toString()));
+        if (r.code() != 0) {
+            throw new FfmpegException("ffprobe n'a pas pu analyser « " + video.getFileName() + " » :\n" + r.output());
+        }
+        String out = r.output().strip();
+        try {
+            return out.isEmpty() ? 0 : Integer.parseInt(out.lines().findFirst().orElse("0").strip());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     private record Result(int code, String output) {
     }
 

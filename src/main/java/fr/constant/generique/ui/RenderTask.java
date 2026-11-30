@@ -45,7 +45,9 @@ public class RenderTask extends Task<Path> {
                 } else {
                     // Math.max : frameCount n'est qu'une estimation, on peut dépasser le total annoncé.
                     updateProgress(frame, Math.max(total, frame));
-                    updateMessage(String.format("%s — image %d / %d", message, frame, total));
+                    // 12 — la synthèse vocale avance ligne par ligne, l'incrustation image par image.
+                    String unit = message.startsWith("Synthèse") ? "ligne" : "image";
+                    updateMessage(String.format("%s — %s %d / %d", message, unit, frame, total));
                 }
             }
 
