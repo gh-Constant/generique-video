@@ -10,7 +10,7 @@ Projet du module *Programmation multimédia* (BUT Informatique, 3e année).
 
 | Brique | Techno |
 |---|---|
-| Interface | JavaFX 25 |
+| Interface | JavaFX 25 + thèmes [AtlantaFX](docs/notions/atlantafx-themes.md) |
 | Traitement d'image / vidéo | OpenCV 4.9 (`org.openpnp:opencv`) |
 | Rendu du texte | Java2D (`BufferedImage`) |
 | Audio (remux, mixage) | ffmpeg |
@@ -30,7 +30,7 @@ Projet du module *Programmation multimédia* (BUT Informatique, 3e année).
 ```bash
 scripts/make-test-videos.sh          # génère samples/videos/*.mp4 (non commitées)
 mvn verify                           # compile + tests
-mvn javafx:run                       # lance l'interface
+mvn javafx:run                       # lance l'interface (thème AtlantaFX au choix en haut à droite)
 mvn -q compile exec:java -Dexec.args="info samples/videos/test.mp4"     # moteur en ligne de commande
 mvn -q compile exec:java -Dexec.args="render samples/videos/test-long-720p.mp4 samples/credits/generique-court.txt out/rendu.mp4 --perspective"
 mvn -q compile exec:java -Dexec.args="render samples/videos/test-long-720p.mp4 samples/credits/generique-court.txt out/voix.mp4 --narration say"

@@ -38,7 +38,7 @@ aperçu, annulation, et en bonus une **voix de synthèse locale** qui lit le gé
 | Image et vidéo | OpenCV 4.9 (`org.openpnp:opencv`) | lire, déformer, mélanger, écrire les images |
 | Texte | Java2D (`BufferedImage`, `Graphics2D`) | dessiner le générique avec de vraies polices |
 | Son | ffmpeg / ffprobe (processus externes) | remettre le son, convertir, mixer la voix |
-| Interface | JavaFX 25 | fenêtre, `Task` en arrière-plan |
+| Interface | JavaFX 25 + AtlantaFX | fenêtre, `Task` en arrière-plan, thèmes clair/sombre ([fiche](notions/atlantafx-themes.md)) |
 | Voix | macOS `say`, script Python (XTTS-v2, F5-TTS), Piper | synthèse vocale locale |
 | Tests | JUnit 5 (87 tests), script de jeux d'essai, CI GitHub Actions | |
 

@@ -76,6 +76,10 @@ juste après, la JVM tue ce thread *daemon* sans exécuter son `finally`. Correc
 | `VideoProcessorNarrationTest` | rendu complet avec voix, refus sans moteur, GIF sans narration | ✅ |
 
 **Total : 87 tests JUnit, 0 échec** (`mvn verify`), dont ceux qui s'auto-désactivent sans ffmpeg / python3 / say.
+En CI (Linux), 4 tests sont **sautés** : l'OpenCV d'openpnp pour Linux n'a pas de backend ffmpeg ; il ne lit pas le
+H.264 et refuse un AVI Motion-JPEG qui contient une piste son. Les vidéos de test sont donc générées en MJPEG/AVI
+(`TestVideos`), les sorties mesurées avec `ffprobe`, et le moteur écrit sa vidéo temporaire en AVI si le MP4 est
+impossible (ffmpeg la convertit ensuite en H.264).
 
 ## Commandes utiles
 ```bash

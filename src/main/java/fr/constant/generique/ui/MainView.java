@@ -13,7 +13,10 @@ import fr.constant.generique.voice.CloneVoiceEngine;
 import fr.constant.generique.voice.PiperVoiceEngine;
 import fr.constant.generique.voice.SayVoiceEngine;
 import fr.constant.generique.voice.VoiceEngine;
+import atlantafx.base.theme.Styles;
+import atlantafx.base.theme.Tweaks;
 import javafx.concurrent.Task;
+import javafx.scene.layout.Region;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TitledPane;
@@ -109,6 +112,7 @@ public class MainView {
     final TitledPane previewPane = new TitledPane();
     private final SettingsStore settingsStore = new SettingsStore();
     // Étape 12 — narration.
+    final ComboBox<String> themeCombo = new ComboBox<>();
     final CheckBox narrationCheck = new CheckBox("Lire le générique à voix haute");
     final ComboBox<String> voiceCombo = new ComboBox<>();
     final TextField referenceField = readOnlyField("Échantillon WAV de la voix à cloner (10–30 s)");
@@ -207,6 +211,9 @@ public class MainView {
 
         // Boutons d'action.
         launchButton.setDefaultButton(true);
+        // AtlantaFX : couleur d'accent pour l'action principale, rouge « danger » pour l'annulation.
+        launchButton.getStyleClass().add(Styles.ACCENT);
+        cancelButton.getStyleClass().add(Styles.DANGER);
         launchButton.setOnAction(e -> launch());
         cancelButton.setOnAction(e -> {
             if (currentTask != null) {
@@ -233,15 +240,28 @@ public class MainView {
         messages.setPrefRowCount(4);
         messages.setPromptText("Les avertissements et informations s'afficheront ici.");
 
+        // AtlantaFX : au lieu de couleurs et tailles écrites en dur (setStyle), on ajoute des CLASSES CSS que le thème
+        // définit. Le titre et le texte grisé s'adaptent alors tout seuls au thème clair ou sombre.
         Label title = new Label("Générique vidéo");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
+        title.getStyleClass().add(Styles.TITLE_2);
         Label subtitle = new Label("Incruste un générique défilant à la fin d'une vidéo.");
-        subtitle.setStyle("-fx-text-fill: #666;");
+        subtitle.getStyleClass().add(Styles.TEXT_MUTED);
+        // Choix du thème : changer la feuille « user agent » redessine toute la fenêtre immédiatement.
+        themeCombo.getItems().setAll(Themes.ALL.stream().map(atlantafx.base.theme.Theme::getName).toList());
+        themeCombo.setValue(Themes.DEFAULT.getName());
+        themeCombo.setOnAction(e -> Themes.apply(Themes.byName(themeCombo.getValue())));
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS); // pousse le choix du thème tout à droite
+        HBox header = new HBox(10, new VBox(2, title, subtitle), spacer, new Label("Thème"), themeCombo);
+        header.setAlignment(Pos.CENTER_LEFT);
 
         form = new VBox(12, grid);
-        VBox root = new VBox(14, new VBox(2, title, subtitle), form, buildPreviewPane(), actions,
+        VBox root = new VBox(14, header, form, buildPreviewPane(), actions,
                 progressBar, statusLabel, messages);
         root.setPadding(new Insets(18));
+        // Fond = la couleur de fond DU THÈME (variable CSS AtlantaFX), sinon le blanc de la fenêtre transparaît
+        // sous le thème sombre. Une variable et pas « #fff » : elle change toute seule avec le thème.
+        root.setStyle("-fx-background-color: -color-bg-default;");
         VBox.setVgrow(messages, Priority.ALWAYS);
         messages.setMinHeight(70);
 
@@ -255,6 +275,7 @@ public class MainView {
         }
         // Défilement si la fenêtre est trop petite (petit écran, panneau d'aperçu ouvert) : rien n'est jamais coupé.
         ScrollPane scroll = new ScrollPane(root);
+        scroll.getStyleClass().add(Tweaks.EDGE_TO_EDGE); // AtlantaFX : pas de bordure autour de toute la fenêtre
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(true);
         return scroll;

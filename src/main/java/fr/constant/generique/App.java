@@ -37,6 +37,8 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
+        // AtlantaFX : le thème doit être posé AVANT de créer la scène, pour que tout soit dessiné avec dès le début.
+        fr.constant.generique.ui.Themes.apply(fr.constant.generique.ui.Themes.DEFAULT);
         view = new MainView(stage, getHostServices());
         stage.setTitle("Générique vidéo");
         stage.setScene(new Scene(view.build(), 780, 820));

@@ -134,3 +134,7 @@ avant qu'AWT (utilisé pour dessiner le texte) ne démarre. C'est sans conséque
   sur le thread JavaFX.
 - **L'annulation ?** `cancel()` change l'état et interrompt ; le moteur vérifie `isCancelled()` à chaque image et
   sort par une exception ; les `finally` suppriment le fichier à moitié écrit.
+
+### Ajout : thèmes AtlantaFX
+L'apparence utilise maintenant AtlantaFX (thème sombre Primer Dark par défaut, 7 thèmes au choix en haut à droite).
+Principe, code et piège du fond blanc : [notions/atlantafx-themes.md](notions/atlantafx-themes.md).

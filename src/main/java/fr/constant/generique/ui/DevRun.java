@@ -35,6 +35,11 @@ public final class DevRun {
                 case "--straight" -> view.straightRadio.setSelected(true);
                 case "--no-audio" -> view.audioCheck.setSelected(false);
                 case "--darken" -> view.darkenCheck.setSelected(true);
+                case "--theme" -> {   // ex. --theme Nord_Light (le « _ » remplace l'espace)
+                    String name = args.get(++i).replace('_', ' ');
+                    view.themeCombo.setValue(Themes.byName(name).getName());
+                    Themes.apply(Themes.byName(name));
+                }
                 case "--narration" -> {
                     view.narrationCheck.setSelected(true);
                     // un mot-clé sans espace (les arguments de javafx.args sont découpés sur les espaces)
