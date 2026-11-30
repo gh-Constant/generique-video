@@ -10,9 +10,19 @@ package fr.constant.generique.model;
  */
 public record VideoInfo(int width, int height, double fps, int frameCount) {
 
-    /** Durée de la vidéo en secondes. */
+    /**
+     * Durée de la vidéo en secondes = nombre d'images / images par seconde.
+     * Exemple : 125 images à 25 fps → 5,0 s.
+     *
+     * @return la durée, ou 0 si le fps est inconnu (OpenCV renvoie 0 quand il ne sait pas le lire)
+     */
     public double durationSeconds() {
-        // TODO étape 01.4 — durée = nombre de frames / fps (attention à fps == 0)
-        throw new UnsupportedOperationException("TODO étape 01.4 — voir docs/01-lire-video.md");
+        // Garde-fou : diviser par 0 donnerait Infinity (en double, Java ne lève pas d'exception),
+        // valeur qui ferait ensuite échouer silencieusement tous les calculs de défilement.
+        if (fps <= 0) {
+            return 0.0;
+        }
+        // frameCount est un int, fps un double : la division se fait en double (pas de troncature).
+        return frameCount / fps;
     }
 }

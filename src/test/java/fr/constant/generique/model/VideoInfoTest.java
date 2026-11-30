@@ -1,11 +1,9 @@
 package fr.constant.generique.model;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Disabled("Activer à l'étape 01.4 (docs/01-lire-video.md)")
 class VideoInfoTest {
 
     @Test

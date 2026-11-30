@@ -1,9 +1,14 @@
 package fr.constant.generique.video;
 
+import fr.constant.generique.error.FichierIntrouvableException;
 import fr.constant.generique.error.GeneriqueException;
+import fr.constant.generique.error.VideoIllisibleException;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
+import org.opencv.videoio.VideoCapture;
+import org.opencv.videoio.Videoio;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -15,13 +20,62 @@ public class VideoProcessor {
     /** Codecs essayés dans l'ordre pour VideoWriter (étape 03). */
     static final String[] FOURCC_CANDIDATES = {"avc1", "mp4v", "MJPG"};
 
-    /** Étape 01 — ouvre la vidéo et lit ses propriétés. */
+    /**
+     * Étape 01 — ouvre la vidéo, lit ses propriétés, puis la referme.
+     *
+     * @throws FichierIntrouvableException si le fichier n'existe pas, est un dossier, ou n'est pas lisible
+     * @throws VideoIllisibleException     si OpenCV n'arrive pas à l'ouvrir comme une vidéo
+     */
     public static VideoInfo probe(Path video) throws GeneriqueException {
-        // TODO étape 01.1 — fichier absent → FichierIntrouvableException
-        // TODO étape 01.2 — new VideoCapture(path) ; !isOpened() → VideoIllisibleException
-        // TODO étape 01.3 — capture.get(Videoio.CAP_PROP_...) pour largeur, hauteur, fps, nb frames
-        // TODO étape 01.5 — capture.release() dans un finally
-        throw new UnsupportedOperationException("TODO étape 01 — voir docs/01-lire-video.md");
+        // On réutilise open() : les vérifications d'ouverture serviront aussi à l'étape 03 (copie) et 06 (rendu).
+        VideoCapture capture = open(video);
+        try {
+            // get() renvoie TOUJOURS un double, quelle que soit la propriété demandée.
+            // Largeur, hauteur et nombre d'images sont des entiers → cast en int.
+            int width = (int) capture.get(Videoio.CAP_PROP_FRAME_WIDTH);
+            int height = (int) capture.get(Videoio.CAP_PROP_FRAME_HEIGHT);
+            // Le fps reste en double : 29,97 fps (= 30000/1001) arrondi à 29 ou 30 décalerait le générique.
+            double fps = capture.get(Videoio.CAP_PROP_FPS);
+            // Nombre d'images lu dans l'EN-TÊTE du fichier (pas compté) : estimation, parfois fausse
+            // de quelques images. On s'en sert pour la progression, jamais comme condition d'arrêt.
+            int frameCount = (int) capture.get(Videoio.CAP_PROP_FRAME_COUNT);
+
+            // Un fichier peut « s'ouvrir » sans contenir d'image exploitable (fichier tronqué, en-tête abîmé).
+            if (width <= 0 || height <= 0) {
+                throw new VideoIllisibleException("La vidéo « " + video.getFileName()
+                        + " » s'ouvre mais sa taille d'image est inconnue : le fichier est probablement abîmé.");
+            }
+            return new VideoInfo(width, height, fps, frameCount);
+        } finally {
+            // Exécuté dans TOUS les cas : return normal ou exception.
+            // release() ferme le fichier et libère la mémoire native (C++) que le ramasse-miettes Java ne voit pas.
+            capture.release();
+        }
+    }
+
+    /**
+     * Ouvre une vidéo en lecture et garantit qu'elle est utilisable.
+     * L'appelant DOIT appeler {@code release()} sur le résultat (dans un finally).
+     */
+    static VideoCapture open(Path video) throws GeneriqueException {
+        // 01.1 — VideoCapture ne lève jamais d'exception : sur un fichier absent, il renvoie juste un objet
+        // « fermé ». On vérifie donc nous-mêmes AVANT, pour pouvoir dire précisément ce qui ne va pas.
+        // isRegularFile : exclut les dossiers (Files.exists serait vrai pour un dossier).
+        if (!Files.isRegularFile(video) || !Files.isReadable(video)) {
+            throw new FichierIntrouvableException("La vidéo « " + video.toAbsolutePath()
+                    + " » est introuvable ou n'est pas lisible.");
+        }
+
+        // 01.2 — OpenCV est une librairie C++ : elle attend une chaîne, pas un objet Path Java.
+        VideoCapture capture = new VideoCapture(video.toAbsolutePath().toString());
+
+        // isOpened() est le SEUL moyen de savoir si l'ouverture a réussi (décodeur trouvé, format reconnu).
+        if (!capture.isOpened()) {
+            capture.release(); // on libère même en cas d'échec, l'objet natif a été créé
+            throw new VideoIllisibleException("Impossible de lire « " + video.getFileName()
+                    + " » : ce n'est pas une vidéo reconnue, ou le fichier est abîmé.");
+        }
+        return capture;
     }
 
     /** Étape 03 — recopie la vidéo frame par frame, sans modification (pour valider lecture + écriture). */
