@@ -28,7 +28,7 @@ Une étape = une branche `etape-NN-nom`, un commit par case cochée, une PR vers
 - [x] **00** Setup (fait)
 - [x] **01** Lire une vidéo
 - [x] **02** Lire le fichier de générique
-- [ ] **03** Recopier une vidéo frame par frame
+- [x] **03** Recopier une vidéo frame par frame
 - [ ] **04** Calcul du défilement
 - [ ] **05** Rendu du texte en image
 - [ ] **06** Incrustation droite → premier rendu complet

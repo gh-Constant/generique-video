@@ -7,6 +7,7 @@ import fr.constant.generique.model.CreditsMode;
 import fr.constant.generique.model.CreditsText;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
+import fr.constant.generique.video.ProgressListener;
 import fr.constant.generique.video.VideoProcessor;
 
 import java.nio.file.Path;
@@ -25,6 +26,19 @@ import java.util.Arrays;
  * Le découpage des arguments est déjà écrit ; ce sont les méthodes appelées qui sont à implémenter.
  */
 public final class CliMain {
+
+    /** Affiche la progression sur une seule ligne (\r = retour au début de ligne) et les avertissements. */
+    private static final ProgressListener CONSOLE = new ProgressListener() {
+        @Override
+        public void onProgress(long frame, long total, String message) {
+            System.out.printf("\r%s %d/%d", message, frame, total);
+        }
+
+        @Override
+        public void onWarning(String message) {
+            System.out.println("\n⚠ " + message);
+        }
+    };
 
     private CliMain() {
     }
@@ -72,9 +86,10 @@ public final class CliMain {
 
     private static void copy(String[] args) throws GeneriqueException {
         requireArgs(args, 3);
-        new VideoProcessor().copy(Path.of(args[1]), Path.of(args[2]),
-                (frame, total, message) -> System.out.printf("\r%s %d/%d", message, frame, total));
-        System.out.println();
+        long start = System.nanoTime();
+        long frames = new VideoProcessor().copy(Path.of(args[1]), Path.of(args[2]), CONSOLE);
+        System.out.printf("%n%d images écrites en %.1f s → %s%n",
+                frames, (System.nanoTime() - start) / 1e9, Path.of(args[2]).toAbsolutePath());
     }
 
     private static void render(String[] args) throws GeneriqueException {
@@ -91,8 +106,7 @@ public final class CliMain {
                 default -> throw new IllegalArgumentException("Option inconnue : " + options[i]);
             }
         }
-        Path result = new VideoProcessor().process(s,
-                (frame, total, message) -> System.out.printf("\r%s %d/%d", message, frame, total));
+        Path result = new VideoProcessor().process(s, CONSOLE);
         System.out.println("\nVidéo écrite : " + result.toAbsolutePath());
     }
 

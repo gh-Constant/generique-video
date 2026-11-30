@@ -54,7 +54,7 @@ Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [x] 00 — Setup du projet
 - [x] 01 — Lire une vidéo
 - [x] 02 — Lire le fichier de générique
-- [ ] 03 — Recopier une vidéo frame par frame
+- [x] 03 — Recopier une vidéo frame par frame
 - [ ] 04 — Calcul du défilement
 - [ ] 05 — Rendu du texte
 - [ ] 06 — Incrustation droite (premier rendu complet)

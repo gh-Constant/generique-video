@@ -9,6 +9,13 @@ public interface ProgressListener {
 
     void onProgress(long frame, long totalFrames, String message);
 
+    /**
+     * Avertissement non bloquant (le traitement continue) : fps modifié, générique coupé, pas de son...
+     * Par défaut on l'ignore ; la CLI l'affiche, l'IHM le montrera dans la barre d'état (étape 10).
+     */
+    default void onWarning(String message) {
+    }
+
     /** Le moteur doit le consulter régulièrement et s'arrêter proprement si vrai (bouton Annuler). */
     default boolean isCancelled() {
         return false;

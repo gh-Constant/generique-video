@@ -23,12 +23,17 @@ La vidéo finale contient le son d'origine. Une vidéo sans piste audio fonction
 - [ ] **08.6** `hasAudio(video)` via ffprobe (pour afficher « la vidéo n'a pas de son » au lieu d'échouer)
 - [ ] **08.7** `AudioRemuxer.remux` : la commande de l'annexe ; si codec `mp4v`/`MJPG`, option ré-encodage
       `-c:v libx264 -pix_fmt yuv420p` (lecture partout, fichier plus léger)
+- [ ] **08.8 Corriger le fps** : sur Mac, OpenCV écrit 29 fps au lieu de 29,97 (voir l'étape 03, §4). Si
+      `probe(temporaire).fps()` diffère du fps d'origine, ajouter **avant** `-i temporaire` l'option
+      `-itsscale <fpsÉcrit / fpsOrigine>` (ex. `0.967633`) : les horodatages sont corrigés sans réencodage
 - [ ] Dans `process` : si `keepAudio` → écrire dans `Files.createTempFile("generique-", ".mp4")`, remuxer vers la
       sortie, supprimer le temporaire dans un `finally` ; sinon écrire directement la sortie
 - [ ] Jeux d'essai : `test-audio.mp4` (son conservé), `test.mp4` (pas de son, pas d'erreur), ffmpeg introuvable
       (simuler avec `new FfmpegRunner("ffmpeg-absent")`)
 
 ## Indices
+- Dans un terminal **zsh** (macOS), `1:a?` doit être entre guillemets (`'1:a?'`) sinon zsh l'interprète comme un motif
+  de fichier ; depuis Java (`ProcessBuilder`) il n'y a pas de shell, donc pas de guillemets.
 - Passer les arguments sous forme de **liste** (`List.of("-y", "-i", chemin, ...)`), jamais une seule chaîne :
   les chemins avec espaces fonctionnent sans guillemets.
 - Sur macOS lancé depuis un IDE, le `PATH` peut ne pas contenir `/opt/homebrew/bin` : prévoir un chemin configurable.
