@@ -7,7 +7,12 @@ import fr.constant.generique.model.CreditsMode;
 import fr.constant.generique.model.CreditsText;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
+import fr.constant.generique.render.ImageConverter;
+import fr.constant.generique.render.RenderedCredits;
 import fr.constant.generique.render.ScrollCalculator;
+import fr.constant.generique.render.TextRenderer;
+import org.opencv.core.Mat;
+import org.opencv.imgcodecs.Imgcodecs;
 import fr.constant.generique.video.ProgressListener;
 import fr.constant.generique.video.VideoProcessor;
 
@@ -49,12 +54,16 @@ public final class CliMain {
             usage();
             return;
         }
+        // Java2D sert à dessiner le texte (étape 05) : en mode « headless », Java n'ouvre aucune fenêtre
+        // ni icône dans le Dock juste pour ça.
+        System.setProperty("java.awt.headless", "true");
         OpenCvLoader.load();
         try {
             switch (args[0]) {
                 case "info" -> info(args);
                 case "credits" -> credits(args);
                 case "scroll" -> scroll(args);
+                case "text" -> text(args);
                 case "copy" -> copy(args);
                 case "render" -> render(args);
                 default -> usage();
@@ -104,6 +113,27 @@ public final class CliMain {
         }
     }
 
+    /** Rend le générique dans un PNG transparent pour le regarder (étape 05). */
+    private static void text(String[] args) throws GeneriqueException {
+        requireArgs(args, 5);
+        CreditsText credits = new CreditsReader().read(Path.of(args[1]));
+        int width = Integer.parseInt(args[2]);
+        int fontSize = Integer.parseInt(args[3]);
+        RenderedCredits rendered = new TextRenderer("SansSerif", fontSize, RenderSettings.STAR_YELLOW, width)
+                .render(credits);
+        Mat mat = ImageConverter.toMat(rendered.image());
+        Path out = Path.of(args[4]).toAbsolutePath();
+        try {
+            java.nio.file.Files.createDirectories(out.getParent());
+        } catch (java.io.IOException e) {
+            throw new GeneriqueException("Impossible de créer " + out.getParent(), e);
+        }
+        Imgcodecs.imwrite(out.toString(), mat); // PNG à 4 canaux = transparence conservée
+        System.out.printf("Image %d × %d px, %d lignes de texte → %s%n",
+                mat.cols(), mat.rows(), rendered.lineCenterY().size(), out);
+        mat.release();
+    }
+
     private static void copy(String[] args) throws GeneriqueException {
         requireArgs(args, 3);
         long start = System.nanoTime();
@@ -143,6 +173,7 @@ public final class CliMain {
                   info   <video>                       affiche largeur, hauteur, fps, nb de frames
                   credits <generique.txt>              affiche le générique tel qu'il est compris (étape 02)
                   scroll <video> <hauteurTexte> <px/s> position du générique seconde par seconde (étape 04)
+                  text   <generique.txt> <largeur> <police> <sortie.png>  rend le texte en PNG (étape 05)
                   copy   <video> <sortie>              recopie la vidéo image par image (étape 03)
                   render <video> <generique.txt> <sortie> [--perspective|--straight] [--speed px/s] [--font px] [--no-audio]
                 """);

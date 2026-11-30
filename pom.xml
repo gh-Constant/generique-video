@@ -75,7 +75,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.2</version>
         <configuration>
-          <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+          <argLine>--enable-native-access=ALL-UNNAMED -Djava.awt.headless=true</argLine>
         </configuration>
       </plugin>
     </plugins>

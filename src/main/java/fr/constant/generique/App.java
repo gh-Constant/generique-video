@@ -30,6 +30,9 @@ public class App extends Application {
     }
 
     public static void main(String[] args) {
+        // Le texte est dessiné avec Java2D (AWT) en arrière-plan : mode headless pour qu'AWT n'essaie pas
+        // d'ouvrir sa propre interface à côté de celle de JavaFX (conflit sur macOS).
+        System.setProperty("java.awt.headless", "true");
         launch(args);
     }
 }
