@@ -15,7 +15,9 @@ import fr.constant.generique.model.CreditsText;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
 import fr.constant.generique.render.CreditsOverlay;
+import fr.constant.generique.render.RenderedCredits;
 import fr.constant.generique.render.ScrollCalculator;
+import fr.constant.generique.render.TextRenderer;
 import fr.constant.generique.voice.NarrationClip;
 import fr.constant.generique.voice.NarrationPlan;
 import fr.constant.generique.voice.NarrationPlanner;
@@ -445,6 +447,41 @@ public class VideoProcessor {
         } catch (IOException e) {
             // tant pis : le système videra le dossier temporaire tôt ou tard
         }
+    }
+
+    /**
+     * IHM — Ce que l'interface doit savoir pour guider l'utilisateur AVANT le rendu : la vidéo, la hauteur du texte
+     * rendu avec ces réglages (police, taille, largeur de la vidéo) et l'écart le plus petit entre deux lignes.
+     * Avec ça, l'IHM convertit une DURÉE de défilement choisie par l'utilisateur en vitesse (px/s).
+     *
+     * @param minLineGap plus petit écart vertical (px) entre deux lignes lues, ou 0 s'il n'y a qu'une ligne
+     */
+    public record Analysis(VideoInfo video, int textHeight, int lineCount, int minLineGap) {
+
+        /** Vitesse pour que le texte traverse l'écran en {@code seconds} : (H + hTexte) / durée. */
+        public double speedForDuration(double seconds) {
+            return (video.height() + textHeight) / seconds;
+        }
+
+        /** L'inverse : durée du défilement à une vitesse donnée. */
+        public double durationAtSpeed(double speedPxPerSec) {
+            return (video.height() + textHeight) / speedPxPerSec;
+        }
+    }
+
+    /** IHM — Mesure la vidéo et le texte (rendu une fois, comme au vrai rendu) : quelques dizaines de ms. */
+    public static Analysis analyze(RenderSettings settings) throws GeneriqueException {
+        CreditsText credits = new CreditsReader().read(settings.creditsFile());
+        VideoInfo info = probe(settings.inputVideo());
+        RenderedCredits rendered = new TextRenderer(settings.fontFamily(), settings.fontSize(), settings.textColor(),
+                info.width()).render(credits);
+        List<Integer> centers = rendered.lineCenterY();
+        int minGap = 0;
+        for (int i = 1; i < centers.size(); i++) {
+            int gap = centers.get(i) - centers.get(i - 1);
+            minGap = minGap == 0 ? gap : Math.min(minGap, gap);
+        }
+        return new Analysis(info, rendered.image().getHeight(), centers.size(), minGap);
     }
 
     /** Formats que seul ffmpeg sait écrire. */

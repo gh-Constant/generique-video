@@ -50,4 +50,22 @@ class MainViewTest {
         assertTrue(MainView.validateVoice(MainView.VOICE_XTTS, ref.toString(), false).contains("accord"));
         assertNull(MainView.validateVoice(MainView.VOICE_XTTS, ref.toString(), true));
     }
+
+    /**
+     * Durée du générique : vidéo 720 px de haut, 20 s (600 images à 30 im/s), texte de 480 px.
+     * À 60 px/s il faudrait (720 + 480) / 60 = 20 s : tout juste la vidéo.
+     */
+    @Test
+    void dureeDuGeneriqueJamaisPlusLongueQueLaVideo() {
+        var a = new fr.constant.generique.video.VideoProcessor.Analysis(
+                new fr.constant.generique.model.VideoInfo(1280, 720, 30, 600), 480, 10, 60);
+        assertEquals(20, MainView.creditsDuration(a, true, 0, 60), 1e-9, "auto : temps de traversée à 60 px/s");
+        assertEquals(10, MainView.creditsDuration(a, true, 0, 120), 1e-9, "auto, plus rapide : plus court");
+        assertEquals(20, MainView.creditsDuration(a, true, 0, 30), 1e-9, "40 s demandées : bornées à la vidéo");
+        assertEquals(8, MainView.creditsDuration(a, false, 8, 60), 1e-9, "durée choisie respectée");
+        assertEquals(20, MainView.creditsDuration(a, false, 99, 60), 1e-9, "durée choisie bornée à la vidéo");
+        // La vitesse se déduit de la durée, et inversement (règle de trois sur H + hauteur du texte).
+        assertEquals(150, a.speedForDuration(8), 1e-9);
+        assertEquals(8, a.durationAtSpeed(150), 1e-9);
+    }
 }
