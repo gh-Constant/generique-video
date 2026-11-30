@@ -5,8 +5,12 @@ import fr.constant.generique.error.FichierIntrouvableException;
 import fr.constant.generique.error.GeneriqueException;
 import fr.constant.generique.error.SortieImpossibleException;
 import fr.constant.generique.error.VideoIllisibleException;
+import fr.constant.generique.io.CreditsReader;
+import fr.constant.generique.model.CreditsText;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
+import fr.constant.generique.render.CreditsOverlay;
+import fr.constant.generique.render.ScrollCalculator;
 import org.opencv.core.Mat;
 import org.opencv.core.Size;
 import org.opencv.videoio.VideoCapture;
@@ -101,13 +105,38 @@ public class VideoProcessor {
     }
 
     /**
+     * Ce qu'on fait subir à chaque image avant de l'écrire. {@code t} = instant de l'image en secondes.
+     * Copie : rien. Rendu : incruster le générique ({@link CreditsOverlay#apply}).
+     */
+    @FunctionalInterface
+    interface FrameFilter {
+        void apply(Mat frameBgr, double t);
+    }
+
+    /** Résultat d'un encodage : nombre d'images écrites, codec utilisé, propriétés de l'entrée. */
+    record EncodeResult(long frames, String fourcc, VideoInfo info) {
+    }
+
+    /**
      * Étape 03 — recopie la vidéo image par image, sans modification.
-     * C'est le squelette de la boucle de rendu : lire → (plus tard : incruster) → écrire.
      * Le son n'est PAS recopié (OpenCV ne gère que l'image) : ce sera le rôle de ffmpeg à l'étape 08.
      *
      * @return le nombre d'images réellement écrites
      */
     public long copy(Path input, Path output, ProgressListener progress) throws GeneriqueException {
+        // Filtre « ne rien faire » : la copie est le cas particulier du rendu où l'on n'incruste rien.
+        EncodeResult result = encode(input, output, progress, "Copie", (frame, t) -> { });
+        // 03.5 — vérifier que le fps a été respecté (voir checkWrittenFps).
+        checkWrittenFps(output, result.info(), progress);
+        return result.frames();
+    }
+
+    /**
+     * La boucle commune à la copie (étape 03) et au rendu (étape 06) : lire → filtrer → écrire.
+     * Écrire cette boucle UNE fois évite de dupliquer la gestion des erreurs et des release().
+     */
+    EncodeResult encode(Path input, Path output, ProgressListener progress, String label, FrameFilter filter)
+            throws GeneriqueException {
         // 03.1 — ouvrir l'entrée et lire ses propriétés (code de l'étape 01 réutilisé).
         VideoCapture capture = open(input);
         OpenedWriter out = null;
@@ -115,26 +144,33 @@ public class VideoProcessor {
         // Créer un new Mat() par image allouerait (et fuirait) des Mo de mémoire native à chaque tour.
         Mat frame = new Mat();
         boolean success = false;
-        VideoInfo info;
-        long written = 0;
         try {
-            info = readInfo(capture, input);
+            VideoInfo info = readInfo(capture, input);
+            if (info.fps() <= 0) {
+                throw new VideoIllisibleException("La vidéo « " + input.getFileName()
+                        + " » n'indique pas sa cadence (images par seconde) : impossible de la traiter.");
+            }
 
             // 03.2 — ouvrir la sortie avec le premier codec disponible.
             out = openWriter(input, output, info);
 
             // 03.3 — la boucle. On s'arrête quand read() renvoie false (fin du fichier),
             // et SURTOUT PAS après info.frameCount() images : ce nombre n'est qu'une estimation.
+            long index = 0;
             while (capture.read(frame)) {
+                // 06.7 — l'instant de l'image vient de son NUMÉRO, pas d'une horloge : rendu déterministe.
+                double t = index / info.fps();
+                filter.apply(frame, t);
                 out.writer().write(frame);
-                written++;
-                progress.onProgress(written, info.frameCount(), "Copie (" + out.fourcc() + ")");
+                index++;
+                progress.onProgress(index, info.frameCount(), label + " (" + out.fourcc() + ")");
             }
-            if (written == 0) {
+            if (index == 0) {
                 throw new VideoIllisibleException("La vidéo « " + input.getFileName()
                         + " » s'ouvre mais aucune image n'a pu être décodée.");
             }
             success = true;
+            return new EncodeResult(index, out.fourcc(), info);
         } finally {
             // 03.4 — libérer TOUT, dans tous les cas. Pour le writer, release() est aussi ce qui
             // FINALISE le fichier (écrit l'index du MP4) : sans lui, la vidéo serait illisible.
@@ -148,12 +184,6 @@ public class VideoProcessor {
                 deleteQuietly(output);
             }
         }
-
-        // 03.5 — on relit la sortie pour vérifier que le fps a été respecté. Sur Mac, OpenCV écrit les MP4
-        // avec AVFoundation qui TRONQUE le fps (29,97 → 29) : la vidéo dure alors plus longtemps que l'originale
-        // et le son serait décalé. On ne peut pas le corriger avec OpenCV ; ffmpeg le fera à l'étape 08.
-        checkWrittenFps(output, info, progress);
-        return written;
     }
 
     /** Prévient si la vidéo écrite n'a pas le même fps que l'originale (voir docs/03-recopier-video.md). */
@@ -226,11 +256,31 @@ public class VideoProcessor {
      * @return le chemin de la vidéo finale
      */
     public Path process(RenderSettings settings, ProgressListener progress) throws GeneriqueException {
-        // TODO étape 06.5 — lire le générique (CreditsReader) puis le rendre (TextRenderer + ImageConverter) UNE fois
-        // TODO étape 06.6 — créer le ScrollCalculator (et le PerspectiveWarper si mode PERSPECTIVE, étape 07)
-        // TODO étape 06.7 — boucle sur les frames : t = index / fps ; si visible, incruster ; écrire
-        // TODO étape 08   — si keepAudio : écrire dans un fichier temporaire puis AudioRemuxer vers la sortie
-        // TODO étape 09   — appeler progress.onProgress(...) et sortir si progress.isCancelled()
-        throw new UnsupportedOperationException("TODO étape 06 — voir docs/06-incrustation-droite.md");
+        // 06.5 — lire le générique AVANT d'ouvrir la vidéo : si le texte est absent ou vide,
+        // on échoue immédiatement, sans avoir rien écrit.
+        CreditsText credits = new CreditsReader().read(settings.creditsFile());
+        VideoInfo info = probe(settings.inputVideo());
+
+        // 06.6 — tout ce qui ne change pas d'une image à l'autre est préparé UNE fois dans CreditsOverlay :
+        // texte rendu, calque OpenCV, calcul du défilement. try-with-resources : close() libère les Mat.
+        try (CreditsOverlay overlay = new CreditsOverlay(settings, info, credits)) {
+            warnIfTruncated(overlay.scroll(), progress);
+            // 06.7 — la boucle commune, avec comme filtre « incruster le générique à l'instant t ».
+            // overlay::apply est une référence de méthode : elle « est » un FrameFilter.
+            encode(settings.inputVideo(), settings.outputVideo(), progress, "Incrustation", overlay::apply);
+        }
+        // TODO étape 08 — si keepAudio : écrire dans un fichier temporaire puis AudioRemuxer vers la sortie
+        checkWrittenFps(settings.outputVideo(), info, progress);
+        return settings.outputVideo();
+    }
+
+    /** Prévient si le générique ne tiendra pas en entier dans la vidéo à cette vitesse. */
+    static void warnIfTruncated(ScrollCalculator scroll, ProgressListener progress) {
+        if (scroll.isTruncated()) {
+            progress.onWarning(String.format(
+                    "Le générique est trop long pour la vidéo à %.0f px/s : sa fin sera coupée."
+                            + " Augmentez la vitesse à au moins %.0f px/s.",
+                    scroll.speedPxPerSec(), Math.ceil(scroll.minimumSpeed())));
+        }
     }
 }

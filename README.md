@@ -57,7 +57,7 @@ Le détail de chaque étape est dans [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [x] 03 — Recopier une vidéo frame par frame
 - [x] 04 — Calcul du défilement
 - [x] 05 — Rendu du texte
-- [ ] 06 — Incrustation droite (premier rendu complet)
+- [x] 06 — Incrustation droite (premier rendu complet)
 - [ ] 07 — Effet de perspective
 - [ ] 08 — Bande son (ffmpeg)
 - [ ] 09 — Interface JavaFX

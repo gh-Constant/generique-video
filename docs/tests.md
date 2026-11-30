@@ -47,6 +47,8 @@ conservation de la bande son, vidéo sans piste audio. Remplir au fur et à mesu
 | `VideoProcessorCopyTest` | copie image par image, dossier créé, sortie = entrée refusée, dossier impossible | ✅ |
 | `CreditsReaderTest` | format du fichier (titres, vides, BOM, CRLF), erreurs (absent, vide, pas UTF-8) | ✅ |
 | `TextRendererTest` | calque transparent, centres de lignes, marges, retour à la ligne, ABGR → BGRA | ✅ |
+| `CompositorTest` | alpha 0 / 255 / 128, texte qui entre, qui sort, hors image | ✅ |
+| `VideoProcessorRenderTest` | rendu complet : texte seulement sur la fin, avertissement si coupé | ✅ |
 | `ScrollCalculatorTest` | position en fonction du temps, visibilité, troncature, vitesse minimale, valeurs absurdes, inverse | ✅ |
 | `PerspectiveWarperTest` | coins du trapèze | [ ] |
 
