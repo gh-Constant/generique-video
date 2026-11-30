@@ -46,7 +46,7 @@ conservation de la bande son, vidéo sans piste audio. Remplir au fur et à mesu
 | `VideoProcessorProbeTest` | propriétés d'une vidéo, fichier absent, dossier, faux .mp4 | ✅ |
 | `VideoProcessorCopyTest` | copie image par image, dossier créé, sortie = entrée refusée, dossier impossible | ✅ |
 | `CreditsReaderTest` | format du fichier (titres, vides, BOM, CRLF), erreurs (absent, vide, pas UTF-8) | ✅ |
-| `ScrollCalculatorTest` | position en fonction du temps, troncature, inverse | [ ] |
+| `ScrollCalculatorTest` | position en fonction du temps, visibilité, troncature, vitesse minimale, valeurs absurdes, inverse | ✅ |
 | `PerspectiveWarperTest` | coins du trapèze | [ ] |
 
 ## Commandes utiles

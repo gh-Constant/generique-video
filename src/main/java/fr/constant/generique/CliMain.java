@@ -7,6 +7,7 @@ import fr.constant.generique.model.CreditsMode;
 import fr.constant.generique.model.CreditsText;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
+import fr.constant.generique.render.ScrollCalculator;
 import fr.constant.generique.video.ProgressListener;
 import fr.constant.generique.video.VideoProcessor;
 
@@ -53,6 +54,7 @@ public final class CliMain {
             switch (args[0]) {
                 case "info" -> info(args);
                 case "credits" -> credits(args);
+                case "scroll" -> scroll(args);
                 case "copy" -> copy(args);
                 case "render" -> render(args);
                 default -> usage();
@@ -82,6 +84,24 @@ public final class CliMain {
         }
         System.out.println("→ " + text.lines().size() + " lignes, dont "
                 + text.spokenLines().size() + " avec du texte");
+    }
+
+    /** Affiche la position du générique seconde par seconde pour une vidéo donnée (étape 04). */
+    private static void scroll(String[] args) throws GeneriqueException {
+        requireArgs(args, 4);
+        VideoInfo info = VideoProcessor.probe(Path.of(args[1]));
+        int textHeight = Integer.parseInt(args[2]);
+        double speed = Double.parseDouble(args[3]);
+        ScrollCalculator sc = new ScrollCalculator(info.height(), textHeight, speed, info.durationSeconds());
+
+        System.out.printf("Image %d px de haut, vidéo de %.2f s, texte de %d px, %.0f px/s%n",
+                info.height(), info.durationSeconds(), textHeight, speed);
+        System.out.printf("Défilement : %.2f s → début à %.2f s%s%n", sc.scrollDuration(), sc.startTime(),
+                sc.isTruncated() ? String.format(" ⚠ COUPÉ (vitesse mini : %.0f px/s)", sc.minimumSpeed()) : "");
+        System.out.println("   t (s)   offsetY   visible");
+        for (double t = 0; t <= info.durationSeconds() + 1e-9; t += 1) {
+            System.out.printf("%8.1f %9.1f   %s%n", t, sc.offsetY(t), sc.isVisible(t) ? "oui" : "-");
+        }
     }
 
     private static void copy(String[] args) throws GeneriqueException {
@@ -122,6 +142,7 @@ public final class CliMain {
                 Usage :
                   info   <video>                       affiche largeur, hauteur, fps, nb de frames
                   credits <generique.txt>              affiche le générique tel qu'il est compris (étape 02)
+                  scroll <video> <hauteurTexte> <px/s> position du générique seconde par seconde (étape 04)
                   copy   <video> <sortie>              recopie la vidéo image par image (étape 03)
                   render <video> <generique.txt> <sortie> [--perspective|--straight] [--speed px/s] [--font px] [--no-audio]
                 """);
