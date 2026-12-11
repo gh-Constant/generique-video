@@ -1,16 +1,15 @@
 package fr.constant.generique.ui;
 
-import atlantafx.base.controls.Message;
+import atlantafx.base.controls.ModalPane;
 import atlantafx.base.controls.Spacer;
 import atlantafx.base.controls.ToggleSwitch;
 import atlantafx.base.theme.Styles;
-import atlantafx.base.theme.Tweaks;
 import fr.constant.generique.audio.FfmpegRunner;
 import fr.constant.generique.error.FfmpegException;
 import fr.constant.generique.error.RenduAnnuleException;
+import fr.constant.generique.io.CreditsReader;
 import fr.constant.generique.model.CreditsMode;
 import fr.constant.generique.model.CreditsText;
-import fr.constant.generique.io.CreditsReader;
 import fr.constant.generique.model.RenderSettings;
 import fr.constant.generique.model.VideoInfo;
 import fr.constant.generique.render.ImageConverter;
@@ -31,7 +30,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.Accordion;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
@@ -39,25 +38,31 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.ProgressBar;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.opencv.core.Core;
 import org.opencv.core.Mat;
 
 import java.awt.GraphicsEnvironment;
@@ -72,34 +77,28 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Fenêtre principale (étapes 09 à 12, refaite pour l'ergonomie). Construite en code, sans FXML.
+ * Fenêtre principale, organisée comme un logiciel de montage (voir docs/notions/interface-ergonomie.md) :
  *
  * <pre>
- * ┌ ▣ Générique vidéo                                           [Réglages ▾] [Thème ▾] ┐
- * ├───────────────────────────────┬─────────────────────────────────────────────────────┤
- * │ FICHIERS                      │                                                     │
- * │ 🎬 Vidéo   film.mp4 · 1280×720 │              APERÇU (toujours affiché,              │
- * │ 📄 Texte   credits.txt · 25 l. │               recalculé tout seul)                  │
- * │ ▾ Défilement                  │                                                     │
- * │   Forme [Droit|Perspective]   │  0 s ━━━━━━━━━━━━━━━━━━━━████████┃████ 20,6 s         │
- * │   Durée ────●──── 12 s        │  Générique de 8,6 s à 20,6 s · 85 px/s              │
- * │   Taille ───●──── 36 px       │  ⚠ messages en direct (trop rapide, pas de son…)    │
- * │ ▸ Apparence                   │                                                     │
- * │ ▸ Son et voix                 │                                                     │
- * ├───────────────────────────────┴─────────────────────────────────────────────────────┤
- * │ Format [MP4 ▾]  Fichier film-generique.mp4 [Changer…]   ████░░ 40 %  [Lancer le rendu] │
- * └─────────────────────────────────────────────────────────────────────────────────────┘
+ * ┌────────────┬──────────────────────────────────────────────┬──────────────────┐
+ * │ ▣ Générique│ film · 1280×720 · 20,0 s   ● Aperçu à jour [Exporter] │ Réglages      ↺ │
+ * │            ├──────────────────────────────────────────────┤ DÉFILEMENT       │
+ * │ SOURCES    │                                              │ Forme [Droit|Persp]
+ * │ 🎞 film.mp4 │               APERÇU (recalculé              │ Durée ───●── 12 s│
+ * │ 📄 credits  │                tout seul)                    │ Taille ──●── 36  │
+ * │            │  ⚠ conseils en direct                        │ APPARENCE        │
+ * │            ├──────────────────────────────────────────────┤ Couleur ● ● ● ●  │
+ * │            │ Vidéo     [━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━]   │ Police [ … ]     │
+ * │ ⚙ Réglages │ Générique            [━━━━━━━━━━━━━━━━━━]    │ SON ET VOIX      │
+ * │ [▣ ☀ ☾]    │ 81 px/s · traverse l'écran en 8,9 s          │ Garder le son [■]│
+ * └────────────┴──────────────────────────────────────────────┴──────────────────┘
+ *  barre latérale        scène d'aperçu + frise + barre d'état        inspecteur
  * </pre>
  *
- * <p>Trois idées d'ergonomie (voir docs/notions/interface-ergonomie.md) :</p>
- * <ol>
- *   <li><b>On voit avant de lancer</b> : l'aperçu est toujours là et se recalcule tout seul 0,25 s après le
- *       dernier réglage modifié (pas de bouton « Calculer »).</li>
- *   <li><b>On ne peut pas casser la vidéo</b> : on choisit la DURÉE du générique (au plus celle de la vidéo), la
- *       vitesse en px/s en est déduite. Un générique coupé n'est donc plus possible.</li>
- *   <li><b>Peu d'options à la fois</b> : sections repliables, options avancées (voix clonée) affichées seulement
- *       quand elles servent.</li>
- * </ol>
+ * <p>Trois idées : <b>on voit avant de lancer</b> (aperçu toujours là, recalculé 0,25 s après chaque réglage),
+ * <b>on ne peut pas casser la vidéo</b> (on choisit une durée bornée par la vidéo, la vitesse en est déduite),
+ * <b>peu de choses à la fois</b> (l'export est une feuille à part, les options de voix n'apparaissent que si
+ * elles servent).</p>
  */
 public class MainView {
 
@@ -124,6 +123,9 @@ public class MainView {
             new String[]{"MP4 (H.264)", "mp4"}, new String[]{"MOV (H.264)", "mov"},
             new String[]{"AVI (Motion-JPEG)", "avi"}, new String[]{"WebM (VP9)", "webm"},
             new String[]{"GIF animé", "gif"});
+    /** Couleurs proposées en un clic (la pipette permet n'importe quelle autre). */
+    private static final List<Color> SWATCHES = List.of(toFx(RenderSettings.STAR_YELLOW), Color.WHITE,
+            Color.web("#f35f43"), Color.web("#7dd3fc"), Color.web("#c4b5fd"));
 
     private final Stage stage;
     private final HostServices hostServices;
@@ -137,41 +139,41 @@ public class MainView {
     private boolean outputChosen;
 
     // ---- Contrôles (package-private : utilisés par DevRun et les tests).
-    final FileTile videoTile = new FileTile("🎬", "Vidéo", "Glissez une vidéo ici, ou cliquez sur Choisir…",
+    final SourceRow videoSource = new SourceRow(Feather.FILM, "Ajouter une vidéo", "Cliquez ou glissez un fichier",
             VIDEO_EXTENSIONS, this::chooseInput, this::setInput);
-    final FileTile creditsTile = new FileTile("📄", "Texte du générique",
-            "Glissez un fichier .txt ici (une ligne = une ligne, « # » = titre)", List.of("txt"),
-            this::chooseCredits, this::setCredits);
+    final SourceRow creditsSource = new SourceRow(Feather.FILE_TEXT, "Ajouter le texte", "Un fichier .txt",
+            List.of("txt"), this::chooseCredits, this::setCredits);
     final ToggleButton straightToggle = new ToggleButton("Droit");
     final ToggleButton perspectiveToggle = new ToggleButton("Perspective");
     final Slider durationSlider = new Slider(3, 60, 12);
     final Slider fontSlider = new Slider(16, 96, 36);
     final ColorPicker colorPicker = new ColorPicker(toFx(RenderSettings.STAR_YELLOW));
     final ComboBox<String> fontCombo = new ComboBox<>();
-    final ToggleSwitch darkenSwitch = new ToggleSwitch("Assombrir la vidéo sous le générique");
-    final ToggleSwitch audioSwitch = new ToggleSwitch("Garder le son de la vidéo");
-    final ToggleSwitch narrationSwitch = new ToggleSwitch("Lire le générique à voix haute");
+    final ToggleSwitch darkenSwitch = new ToggleSwitch();
+    final ToggleSwitch audioSwitch = new ToggleSwitch();
+    final ToggleSwitch narrationSwitch = new ToggleSwitch();
     final ComboBox<String> voiceCombo = new ComboBox<>();
     final TextField referenceField = new TextField();
     final CheckBox consentCheck = new CheckBox("J'ai l'accord de la personne enregistrée");
-    final ComboBox<String> formatCombo = new ComboBox<>();
-    final ComboBox<String> themeCombo = new ComboBox<>();
-    final Label outputLabel = new Label();
-    final Button launchButton = new Button("Lancer le rendu");
-    final Button cancelButton = new Button("Annuler");
-    final Button openButton = new Button("Ouvrir la vidéo");
-    final ProgressBar progressBar = new ProgressBar(0);
-    final Label statusLabel = new Label();
-    final Accordion sections = new Accordion();
-    // ---- Aperçu.
+    final Button exportButton = new Button("Exporter", new FontIcon(Feather.DOWNLOAD));
+    final ExportSheet exportSheet = new ExportSheet();
+    private final ModalPane modal = new ModalPane();
+    // ---- Barre d'outils, aperçu, frise, barre d'état.
+    private final Label docTitle = new Label("Nouveau générique");
+    private final Label docMeta = new Label("Ajoutez une vidéo et un texte pour commencer");
+    private final HBox statusChip = new HBox();
+    private final Label statusChipText = new Label();
     final ImageView previewImage = new ImageView();
+    private final StackPane previewWell = new StackPane();
+    private final Label emptyTitle = new Label();
+    private final Label emptyText = new Label();
+    private final VBox emptyState = new VBox();
     final Timeline timeline = new Timeline();
-    final Label previewInfo = new Label();
-    private final Label placeholder = new Label("Choisissez une vidéo et un texte :\nl'aperçu s'affichera ici.");
-    private final ProgressIndicator previewBusy = new ProgressIndicator();
-    /** Messages calculés en direct (trop rapide, pas de son…) puis ceux du rendu. */
-    final VBox liveMessages = new VBox(8);
-    final VBox renderMessages = new VBox(8);
+    private final Label timeReadout = new Label();
+    private final Label speedInfo = new Label();
+    private final Label engineInfo = new Label();
+    /** Conseils calculés en direct (trop rapide, pas de son…) et messages d'erreur d'aperçu. */
+    final VBox adviceBox = new VBox(6);
 
     // ---- État de l'aperçu.
     /** Tant que l'utilisateur n'a pas touché la durée, elle est choisie automatiquement (vitesse DEFAULT_SPEED). */
@@ -190,8 +192,8 @@ public class MainView {
     private Runnable onPreviewReady;
 
     // ---- État du rendu.
-    private VBox sidebar;
-    private Node exportControls;
+    private Node sidebar;
+    private Node inspector;
     private BooleanBinding missingFile;
     private RenderTask currentTask;
     /** Thread du rendu en cours (ou du dernier), pour pouvoir l'attendre à la fermeture. */
@@ -214,15 +216,28 @@ public class MainView {
 
     /** Construit et renvoie la racine de la scène. */
     public Parent build() {
-        BorderPane root = new BorderPane();
-        root.setTop(buildHeader());
-        root.setLeft(buildSidebar());
-        root.setCenter(buildPreview());
-        root.setBottom(buildExportBar());
-        // Fond = la couleur de fond du thème (variable CSS AtlantaFX), sinon le blanc de la fenêtre transparaît.
-        root.setStyle("-fx-background-color: -color-bg-default;");
+        BorderPane workspace = new BorderPane();
+        workspace.setTop(buildToolbar());
+        workspace.setCenter(buildStage());
+        workspace.setBottom(new VBox(buildTimelinePanel(), buildStatusBar()));
 
+        BorderPane shell = new BorderPane();
+        shell.setLeft(sidebar = buildSidebar());
+        shell.setCenter(workspace);
+        shell.setRight(inspector = buildInspector());
+
+        // La feuille d'export s'affiche PAR-DESSUS la fenêtre. ModalPane d'AtlantaFX : placé en premier (donc
+        // derrière) il ne gêne pas les clics ; quand on l'affiche, il passe devant et assombrit le reste.
+        modal.setPersistent(true); // un clic à côté ne ferme pas la feuille (on ne perd pas un rendu en cours)
+        StackPane root = new StackPane(modal, shell);
+        wireExportSheet();
         wireLivePreview();
+        // Raccourcis clavier, posés dès que la racine est dans une scène.
+        root.sceneProperty().addListener((obs, old, scene) -> {
+            if (scene != null) {
+                installShortcuts(scene);
+            }
+        });
         // 11.5 — les réglages de la dernière fois sont rechargés au démarrage (s'ils existent).
         if (Files.isRegularFile(SettingsStore.defaultFile())) {
             try {
@@ -231,18 +246,28 @@ public class MainView {
                 LOG.log(Level.INFO, "Réglages précédents illisibles, valeurs par défaut utilisées", e);
             }
         }
+        updateHeader();
         return root;
     }
 
-    private Node buildHeader() {
-        ImageView icon = new ImageView(new Image(
-                MainView.class.getResourceAsStream("/fr/constant/generique/icon-64.png"), 40, 40, true, true));
-        Label title = new Label("Générique vidéo");
-        title.getStyleClass().add(Styles.TITLE_3);
-        Label subtitle = new Label("Ajoute un générique de fin qui défile sur votre vidéo.");
-        subtitle.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
+    private void installShortcuts(Scene scene) {
+        // « Shortcut » = ⌘ sur Mac, Ctrl ailleurs.
+        scene.getAccelerators().put(KeyCombination.valueOf("Shortcut+E"), this::openExport);
+        scene.getAccelerators().put(KeyCombination.valueOf("Shortcut+O"), this::chooseInput);
+        scene.getAccelerators().put(KeyCombination.valueOf("Shortcut+Shift+O"), this::chooseCredits);
+    }
 
-        MenuButton settingsMenu = new MenuButton("Réglages");
+    /** Barre latérale sombre : la marque, les deux sources, puis réglages et thème en bas. */
+    private Node buildSidebar() {
+        ImageView icon = new ImageView(new Image(
+                MainView.class.getResourceAsStream("/fr/constant/generique/icon-64.png"), 30, 30, true, true));
+        Label name = styled(new Label("Générique"), "brand-name");
+        Label sub = styled(new Label("Génériques de fin"), "brand-sub");
+        HBox brand = new HBox(icon, new VBox(0, name, sub));
+        brand.getStyleClass().add("brand");
+        brand.setAlignment(Pos.CENTER_LEFT);
+
+        MenuButton settingsMenu = new MenuButton("Réglages", new FontIcon(Feather.SETTINGS));
         MenuItem save = new MenuItem("Enregistrer les réglages…");
         save.setOnAction(e -> saveSettingsAs());
         MenuItem load = new MenuItem("Charger des réglages…");
@@ -250,58 +275,183 @@ public class MainView {
         MenuItem reset = new MenuItem("Revenir aux réglages par défaut");
         reset.setOnAction(e -> resetSettings());
         settingsMenu.getItems().addAll(save, load, reset);
+        settingsMenu.setMinWidth(Region.USE_PREF_SIZE); // jamais « Régl… » : un libellé ne se coupe pas
 
-        // Choix du thème : changer la feuille « user agent » redessine toute la fenêtre immédiatement.
-        themeCombo.getItems().setAll(Themes.ALL.stream().map(atlantafx.base.theme.Theme::getName).toList());
-        themeCombo.setValue(Themes.DEFAULT.getName());
-        themeCombo.setOnAction(e -> Themes.apply(Themes.byName(themeCombo.getValue())));
+        Region push = new Region();
+        VBox.setVgrow(push, Priority.ALWAYS); // pousse les réglages tout en bas
+        HBox bottom = new HBox(6, settingsMenu, new Spacer(), themeSwitch());
+        bottom.setAlignment(Pos.CENTER_LEFT);
 
-        HBox header = new HBox(12, icon, new VBox(0, title, subtitle), new Spacer(), settingsMenu, themeCombo);
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(12, 18, 12, 18));
-        header.setStyle("-fx-border-color: transparent transparent -color-border-default transparent;");
-        return header;
+        VBox box = new VBox(brand, styled(new Label("SOURCES"), "side-label"), videoSource, creditsSource, push,
+                bottom);
+        box.getStyleClass().add("sidebar");
+        box.setPrefWidth(250);
+        box.setMinWidth(220);
+        return box;
     }
 
-    private Node buildSidebar() {
-        Label filesTitle = sectionTitle("Fichiers");
-        Button editCredits = new Button("Modifier le texte");
-        editCredits.getStyleClass().addAll(Styles.FLAT, Styles.SMALL);
-        editCredits.setOnAction(e -> hostServices.showDocument(credits.get().toUri().toString()));
-        editCredits.disableProperty().bind(credits.isNull());
+    /** Trois boutons : comme le système / clair / sombre. Le choix est mémorisé par AppTheme. */
+    private Node themeSwitch() {
+        ToggleGroup group = new ToggleGroup();
+        HBox box = new HBox();
+        box.getStyleClass().add("theme-switch");
+        Ikon[] icons = {Feather.MONITOR, Feather.SUN, Feather.MOON};
+        for (AppTheme.Mode mode : AppTheme.Mode.values()) {
+            ToggleButton b = new ToggleButton(null, new FontIcon(icons[mode.ordinal()]));
+            b.setToggleGroup(group);
+            b.setTooltip(new Tooltip("Thème : " + mode.label));
+            b.setOnAction(e -> AppTheme.set(mode));
+            b.setUserData(mode);
+            box.getChildren().add(b);
+        }
+        // Le bouton enfoncé suit le mode courant, même s'il change ailleurs (au démarrage, par DevRun…).
+        Runnable sync = () -> group.getToggles().forEach(t -> t.setSelected(t.getUserData() == AppTheme.modeProperty().get()));
+        AppTheme.modeProperty().addListener((obs, old, m) -> sync.run());
+        sync.run();
+        keepOneSelected(group);
+        return box;
+    }
 
-        // --- Section « Défilement » : les 3 réglages qui changent le plus le résultat.
+    /** Barre d'outils : le « document » en cours, son état, et le bouton principal. */
+    private Node buildToolbar() {
+        docTitle.getStyleClass().add("doc-title");
+        docMeta.getStyleClass().add("doc-meta");
+        Circle dot = new Circle(3.5);
+        dot.getStyleClass().add("dot");
+        statusChip.getChildren().addAll(dot, statusChipText);
+        statusChip.getStyleClass().add("status-chip");
+        statusChip.setAlignment(Pos.CENTER_LEFT);
+        exportButton.getStyleClass().add(Styles.ACCENT);
+        exportButton.setTooltip(new Tooltip("Exporter la vidéo (⌘E)"));
+        exportButton.setOnAction(e -> openExport());
+        // On ne peut exporter que si la vidéo et le texte sont choisis (le bouton se grise tout seul).
+        missingFile = input.isNull().or(credits.isNull());
+        exportButton.disableProperty().bind(missingFile);
+
+        HBox bar = new HBox(new VBox(1, docTitle, docMeta), new Spacer(), statusChip, exportButton);
+        bar.getStyleClass().add("toolbar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        return bar;
+    }
+
+    /** La scène : l'aperçu (ou l'invitation à déposer des fichiers) puis les conseils. */
+    private Node buildStage() {
+        // L'image s'adapte à la place disponible (en gardant ses proportions) : sa taille suit celle du cadre.
+        previewImage.setPreserveRatio(true);
+        previewImage.setSmooth(true);
+        previewImage.fitWidthProperty().bind(previewWell.widthProperty().subtract(32));
+        previewImage.fitHeightProperty().bind(previewWell.heightProperty().subtract(32));
+
+        StackPane emptyIcon = new StackPane(new FontIcon(Feather.UPLOAD));
+        emptyIcon.getStyleClass().add("empty-icon");
+        emptyTitle.getStyleClass().add("empty-title");
+        emptyText.getStyleClass().add("empty-text");
+        emptyText.setWrapText(true);
+        emptyText.setMaxWidth(380);
+        Button pickVideo = new Button("Choisir une vidéo…", new FontIcon(Feather.FILM));
+        pickVideo.setOnAction(e -> chooseInput());
+        Button pickText = new Button("Choisir le texte…", new FontIcon(Feather.FILE_TEXT));
+        pickText.setOnAction(e -> chooseCredits());
+        HBox picks = new HBox(8, pickVideo, pickText);
+        picks.setAlignment(Pos.CENTER);
+        emptyState.getChildren().setAll(emptyIcon, emptyTitle, emptyText, picks);
+        emptyState.getStyleClass().add("empty-state");
+        emptyState.setAlignment(Pos.CENTER);
+
+        previewWell.getChildren().setAll(previewImage, emptyState);
+        previewWell.getStyleClass().add("preview-well");
+        previewWell.setMinSize(0, 0);
+        VBox.setVgrow(previewWell, Priority.ALWAYS);
+        acceptDrops(previewWell);
+
+        VBox box = new VBox(previewWell, adviceBox);
+        box.getStyleClass().add("stage-area");
+        return box;
+    }
+
+    /** On peut aussi déposer la vidéo ET le texte d'un coup sur l'aperçu : chaque fichier va à sa place. */
+    private void acceptDrops(Region target) {
+        target.setOnDragOver(e -> {
+            if (e.getDragboard().hasFiles() && e.getDragboard().getFiles().stream().map(File::toPath)
+                    .anyMatch(p -> videoSource.accepts(p) || creditsSource.accepts(p))) {
+                e.acceptTransferModes(TransferMode.COPY);
+                if (!target.getStyleClass().contains("drag-over")) {
+                    target.getStyleClass().add("drag-over");
+                }
+            }
+            e.consume();
+        });
+        target.setOnDragExited(e -> target.getStyleClass().remove("drag-over"));
+        target.setOnDragDropped(e -> {
+            boolean used = false;
+            for (File f : e.getDragboard().getFiles()) {
+                if (videoSource.accepts(f.toPath())) {
+                    setInput(f.toPath());
+                    used = true;
+                } else if (creditsSource.accepts(f.toPath())) {
+                    setCredits(f.toPath());
+                    used = true;
+                }
+            }
+            e.setDropCompleted(used);
+            e.consume();
+        });
+    }
+
+    private Node buildTimelinePanel() {
+        timeline.setOnSeek(t -> {
+            timeAuto = false;
+            previewTime = t;
+            timeline.timeProperty().set(t); // la tête de lecture bouge tout de suite, l'image suit après le calcul
+            requestPreview();
+        });
+        timeline.voiceProperty().bind(narrationSwitch.selectedProperty());
+        timeReadout.getStyleClass().add("time-readout");
+        Label hint = styled(new Label("Cliquez sur la frise pour voir un autre instant"), "help");
+        HBox header = new HBox(12, styled(new Label("FRISE"), "panel-title"), new Spacer(), hint, timeReadout);
+        header.setAlignment(Pos.CENTER_LEFT);
+        VBox panel = new VBox(header, timeline);
+        panel.getStyleClass().add("timeline-panel");
+        return panel;
+    }
+
+    private Node buildStatusBar() {
+        engineInfo.setText("OpenCV " + Core.VERSION);
+        HBox bar = new HBox(speedInfo, new Spacer(), engineInfo);
+        bar.getStyleClass().add("status-bar");
+        return bar;
+    }
+
+    /** Inspecteur : tous les réglages, en trois sections courtes. */
+    private Node buildInspector() {
+        // --- DÉFILEMENT : les 3 réglages qui changent le plus le résultat.
         ToggleGroup shape = new ToggleGroup();
         straightToggle.setToggleGroup(shape);
         perspectiveToggle.setToggleGroup(shape);
-        straightToggle.getStyleClass().add(Styles.LEFT_PILL);
-        perspectiveToggle.getStyleClass().add(Styles.RIGHT_PILL);
         perspectiveToggle.setSelected(true);
-        // Un groupe de boutons bascule peut tout désélectionner : on l'empêche (il faut toujours une forme).
-        shape.selectedToggleProperty().addListener((obs, old, now) -> {
-            if (now == null) {
-                old.setSelected(true);
-            }
-        });
+        keepOneSelected(shape); // un groupe de boutons bascule peut tout désélectionner : on l'empêche
         Label durationValue = new Label();
         durationValue.textProperty().bind(durationSlider.valueProperty().asString(Locale.FRANCE, "%.1f s"));
         Label fontValue = new Label();
         fontValue.textProperty().bind(fontSlider.valueProperty().asString("%.0f px"));
-        VBox scroll = new VBox(14,
-                field("Forme", new HBox(straightToggle, perspectiveToggle)),
-                field("Durée du générique", sliderRow(durationSlider, durationValue),
-                        "Il se termine toujours avec la vidéo : plus il dure, plus il défile lentement."),
-                field("Taille du texte", sliderRow(fontSlider, fontValue)));
+        VBox scroll = section(Feather.MOVE, "Défilement",
+                field("Forme", segmented(straightToggle, perspectiveToggle)),
+                sliderField("Durée", durationValue, durationSlider,
+                        "Se termine avec la vidéo : plus il dure, plus il défile lentement."),
+                sliderField("Taille du texte", fontValue, fontSlider, null));
 
-        // --- Section « Apparence ».
+        // --- APPARENCE.
         fontCombo.getItems().setAll(fontFamilies());
         fontCombo.setValue("SansSerif");
         fontCombo.setVisibleRowCount(15);
         fontCombo.setMaxWidth(Double.MAX_VALUE);
-        VBox look = new VBox(14, field("Couleur du texte", colorPicker), field("Police", fontCombo), darkenSwitch);
+        VBox look = section(Feather.DROPLET, "Apparence",
+                field("Couleur du texte", colorRow()),
+                field("Police", fontCombo),
+                switchRow("Assombrir la vidéo", darkenSwitch, "Le texte ressort mieux sur une vidéo claire."));
 
-        // --- Section « Son et voix » : les options de voix n'apparaissent que si la narration est activée,
-        //     et celles du clonage que si on clone une voix (moins de choses à l'écran = moins d'erreurs).
+        // --- SON ET VOIX : les options de voix n'apparaissent que si la narration est activée, et celles du
+        //     clonage que si on clone une voix (moins de choses à l'écran = moins d'erreurs).
         audioSwitch.setSelected(true);
         voiceCombo.getItems().setAll(VOICE_SAY, VOICE_XTTS, VOICE_F5, VOICE_PIPER, VOICE_TEST);
         voiceCombo.setValue(SayVoiceEngine.french() != null ? VOICE_SAY : VOICE_TEST);
@@ -311,119 +461,64 @@ public class MainView {
         HBox.setHgrow(referenceField, Priority.ALWAYS);
         Button chooseReference = new Button("Choisir…");
         chooseReference.setOnAction(e -> chooseReference());
-        Label consentHelp = new Label("Uniquement la voix d'une personne qui a donné son accord. Jamais celle d'une"
-                + " personne connue.");
+        Label consentHelp = styled(new Label("Uniquement la voix d'une personne qui a donné son accord. Jamais"
+                + " celle d'une personne connue."), "help");
         consentHelp.setWrapText(true);
-        consentHelp.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
         VBox cloneBox = new VBox(8, new HBox(8, referenceField, chooseReference), consentCheck, consentHelp);
         showOnlyWhen(cloneBox, Bindings.createBooleanBinding(() -> isCloning(voiceCombo.getValue()),
                 voiceCombo.valueProperty()));
         VBox voiceBox = new VBox(10, field("Voix", voiceCombo), cloneBox);
         showOnlyWhen(voiceBox, narrationSwitch.selectedProperty());
-        VBox sound = new VBox(14, audioSwitch, narrationSwitch, voiceBox);
+        VBox sound = section(Feather.VOLUME_2, "Son et voix",
+                switchRow("Garder le son de la vidéo", audioSwitch, null),
+                switchRow("Lire le générique à voix haute", narrationSwitch, null),
+                voiceBox);
 
-        sections.getPanes().addAll(new TitledPane("Défilement", scroll), new TitledPane("Apparence", look),
-                new TitledPane("Son et voix", sound));
-        // On ouvre la section via le TitledPane lui-même : l'Accordion referme alors les autres tout seul
-        // (setExpandedPane ne fait que mémoriser laquelle est ouverte, il ne l'ouvre pas).
-        sections.getPanes().get(0).setExpanded(true);
+        Button reset = new Button(null, new FontIcon(Feather.ROTATE_CCW));
+        reset.getStyleClass().addAll(Styles.FLAT, Styles.BUTTON_ICON);
+        reset.setTooltip(new Tooltip("Revenir aux réglages par défaut"));
+        reset.setOnAction(e -> resetSettings());
+        HBox header = new HBox(styled(new Label("Réglages"), "inspector-title"), new Spacer(), reset);
+        header.getStyleClass().add("inspector-header");
+        header.setAlignment(Pos.CENTER_LEFT);
 
-        HBox filesHeader = new HBox(filesTitle, new Spacer(), editCredits);
-        filesHeader.setAlignment(Pos.CENTER_LEFT);
-        sidebar = new VBox(10, filesHeader, videoTile, creditsTile, sectionTitle("Réglages"), sections);
-        sidebar.setPadding(new Insets(16));
-        ScrollPane pane = new ScrollPane(sidebar);
+        ScrollPane pane = new ScrollPane(new VBox(scroll, look, sound));
         pane.setFitToWidth(true);
-        pane.getStyleClass().add(Tweaks.EDGE_TO_EDGE);
-        pane.setPrefWidth(410);
-        pane.setMinWidth(360);
-        pane.setStyle("-fx-border-color: transparent -color-border-default transparent transparent;");
-        return pane;
-    }
-
-    private Node buildPreview() {
-        // L'image s'adapte à la place disponible (en gardant ses proportions) : on lie sa taille à celle du cadre.
-        StackPane frame = new StackPane(previewImage, placeholder, previewBusy);
-        frame.setMinSize(0, 0);
-        frame.setStyle("-fx-background-color: -color-bg-inset; -fx-background-radius: 10;");
-        previewImage.setPreserveRatio(true);
-        previewImage.setSmooth(true);
-        previewImage.fitWidthProperty().bind(frame.widthProperty().subtract(24));
-        previewImage.fitHeightProperty().bind(frame.heightProperty().subtract(24));
-        placeholder.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TITLE_4);
-        placeholder.setStyle("-fx-text-alignment: center;");
-        previewBusy.setMaxSize(36, 36);
-        previewBusy.setVisible(false);
-        StackPane.setAlignment(previewBusy, Pos.TOP_RIGHT);
-        StackPane.setMargin(previewBusy, new Insets(12));
-        VBox.setVgrow(frame, Priority.ALWAYS);
-
-        timeline.setOnSeek(t -> {
-            timeAuto = false;
-            previewTime = t;
-            timeline.timeProperty().set(t); // la tête de lecture bouge tout de suite, l'image suit après le calcul
-            requestPreview();
-        });
-        Label timelineHelp = new Label("Cliquez sur la frise pour voir un autre instant.");
-        timelineHelp.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
-        previewInfo.getStyleClass().add(Styles.TEXT_BOLD);
-
-        VBox box = new VBox(10, sectionTitle("Aperçu"), frame, timeline, new HBox(10, previewInfo, new Spacer(),
-                timelineHelp), liveMessages, renderMessages);
-        box.setPadding(new Insets(16, 18, 12, 18));
+        pane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox.setVgrow(pane, Priority.ALWAYS);
+        VBox box = new VBox(header, pane);
+        box.getStyleClass().add("inspector");
+        box.setPrefWidth(310);
+        box.setMinWidth(290);
         return box;
     }
 
-    private Node buildExportBar() {
-        for (String[] f : FORMATS) {
-            formatCombo.getItems().add(f[0]);
+    /** Pastilles de couleur + pipette. La pastille entourée est celle qui correspond à la couleur actuelle. */
+    private Node colorRow() {
+        HBox row = new HBox(4);
+        row.setAlignment(Pos.CENTER_LEFT);
+        List<Button> swatches = new ArrayList<>();
+        for (Color c : SWATCHES) {
+            Circle dot = new Circle(8, c);
+            dot.getStyleClass().add("swatch-dot");
+            Button b = new Button(null, dot);
+            b.getStyleClass().add("swatch");
+            b.setOnAction(e -> colorPicker.setValue(c));
+            swatches.add(b);
+            row.getChildren().add(b);
         }
-        formatCombo.setValue(FORMATS.get(0)[0]);
-        formatCombo.setOnAction(e -> applyFormatToOutput());
-        Button change = new Button("Changer…");
-        change.getStyleClass().add(Styles.FLAT);
-        change.setOnAction(e -> chooseOutput());
-        outputLabel.textProperty().bind(Bindings.createStringBinding(
-                () -> output.get() == null ? "—" : output.get().getFileName().toString(), output));
-        outputLabel.getStyleClass().add(Styles.TEXT_BOLD);
-        HBox exportBox = new HBox(10, new Label("Format"), formatCombo, new Label("Enregistrer sous"), outputLabel,
-                change);
-        exportBox.setAlignment(Pos.CENTER_LEFT);
-        exportControls = exportBox;
-
-        // Progression : visible seulement pendant le rendu. « managed » lié à « visible » : un nœud invisible
-        // ne prend alors plus de place dans la mise en page.
-        progressBar.setPrefWidth(220);
-        statusLabel.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
-        VBox progressBox = new VBox(4, progressBar, statusLabel);
-        progressBox.setAlignment(Pos.CENTER_LEFT);
-        progressBox.setVisible(false);
-        progressBox.managedProperty().bind(progressBox.visibleProperty());
-        progressBox.visibleProperty().bind(progressBar.progressProperty().isNotEqualTo(0, 0));
-        cancelButton.getStyleClass().add(Styles.DANGER);
-        cancelButton.setOnAction(e -> {
-            if (currentTask != null) {
-                currentTask.cancel(); // le moteur le verra via isCancelled() à l'image suivante
+        Runnable mark = () -> {
+            for (int i = 0; i < swatches.size(); i++) {
+                swatches.get(i).getStyleClass().remove("selected");
+                if (SWATCHES.get(i).equals(colorPicker.getValue())) {
+                    swatches.get(i).getStyleClass().add("selected");
+                }
             }
-        });
-        showOnlyWhen(cancelButton, cancelButton.disableProperty().not());
-        cancelButton.setDisable(true);
-        openButton.setDisable(true);
-        showOnlyWhen(openButton, openButton.disableProperty().not());
-        openButton.setOnAction(e -> hostServices.showDocument(lastOutput.toUri().toString()));
-        launchButton.getStyleClass().addAll(Styles.ACCENT, Styles.LARGE);
-        launchButton.setDefaultButton(true);
-        launchButton.setOnAction(e -> launch());
-        // 10 — on ne peut lancer que si la vidéo et le texte sont choisis (le bouton se grise tout seul).
-        missingFile = input.isNull().or(credits.isNull()).or(output.isNull());
-        launchButton.disableProperty().bind(missingFile);
-
-        HBox bar = new HBox(14, exportBox, new Spacer(), progressBox, cancelButton, openButton, launchButton);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(12, 18, 12, 18));
-        bar.setStyle("-fx-background-color: -color-bg-subtle;"
-                + " -fx-border-color: -color-border-default transparent transparent transparent;");
-        return bar;
+        };
+        colorPicker.valueProperty().addListener((obs, old, v) -> mark.run());
+        mark.run();
+        row.getChildren().addAll(new Spacer(), colorPicker);
+        return row;
     }
 
     // =================================================================================== aperçu en direct
@@ -459,12 +554,15 @@ public class MainView {
      * qu'il faudra recommencer (previewPending) au lieu d'empiler des threads qui se termineraient dans le désordre.
      */
     private void startPreview() {
+        if (isRendering()) {
+            return; // une demande programmée juste avant l'export : inutile pendant le rendu
+        }
         if (previewRunning) {
             previewPending = true;
             return;
         }
         previewRunning = true;
-        previewBusy.setVisible(true);
+        setChip("busy", "Calcul de l'aperçu…");
         // On copie l'état des contrôles MAINTENANT (thread JavaFX) : la Task ne doit pas lire les contrôles.
         RenderSettings settings = baseSettings();
         boolean autoDuration = durationAuto;
@@ -504,25 +602,27 @@ public class MainView {
     /** Sur le thread JavaFX : affiche le résultat (ou l'erreur), puis relance si une demande est arrivée entre-temps. */
     private void previewDone(PreviewResult r, Throwable error) {
         previewRunning = false;
-        previewBusy.setVisible(false);
         if (previewPending) {
             previewPending = false;
             startPreview(); // le résultat est déjà dépassé : inutile de l'afficher
             return;
         }
-        liveMessages.getChildren().clear();
+        adviceBox.getChildren().clear();
         if (error != null) {
             lastPreview = null;
             previewImage.setImage(null);
-            placeholder.setVisible(true);
-            placeholder.setText("Aperçu impossible");
-            liveMessages.getChildren().add(message(Styles.DANGER, "Impossible d'afficher l'aperçu",
+            updateEmptyState();
+            setChip("error", "Aperçu impossible");
+            adviceBox.getChildren().add(advice("danger", "Impossible d'afficher l'aperçu",
                     Dialogs.userMessage(error)));
             return;
         }
         lastPreview = r;
-        placeholder.setVisible(false);
         previewImage.setImage(r.image());
+        updateEmptyState();
+        if (!isRendering()) { // un aperçu qui finit pendant un rendu ne doit pas effacer « Rendu en cours »
+            setChip("ok", "Aperçu à jour");
+        }
         double videoDuration = r.analysis().video().durationSeconds();
         // La durée choisie ne peut jamais dépasser la vidéo : le curseur va de 3 s (ou moins) à la durée de la vidéo.
         updating = true;
@@ -535,9 +635,12 @@ public class MainView {
         timeline.creditsStartProperty().set(r.creditsStart());
         timeline.creditsEndProperty().set(videoDuration);
         timeline.timeProperty().set(r.time());
-        previewInfo.setText(String.format(Locale.FRANCE, "Le texte défile à %.0f px/s et met %.1f s à traverser"
-                + " l'écran.", r.speed(), r.analysis().video().height() / r.speed()));
-        liveMessages.getChildren().addAll(liveAdvice(r));
+        timeReadout.setText(String.format(Locale.FRANCE, "%.1f s / %.1f s", r.time(), videoDuration));
+        speedInfo.setText(String.format(Locale.FRANCE, "Défilement %.0f px/s · traverse l'écran en %.1f s ·"
+                        + " %d lignes", r.speed(), r.analysis().video().height() / r.speed(),
+                r.analysis().lineCount()));
+        engineInfo.setText("OpenCV " + Core.VERSION + "  ·  ffmpeg " + (r.ffmpeg() ? "installé" : "absent"));
+        adviceBox.getChildren().addAll(liveAdvice(r));
         if (onPreviewReady != null) {
             Runnable hook = onPreviewReady;
             onPreviewReady = null;
@@ -554,7 +657,7 @@ public class MainView {
         VideoProcessor.Analysis a = r.analysis();
         double videoDuration = a.video().durationSeconds();
         if (r.speed() > FAST_SPEED) {
-            list.add(message(Styles.WARNING, "Texte très rapide",
+            list.add(advice("warning", "Texte très rapide",
                     String.format(Locale.FRANCE, "%.0f px/s : difficile à lire. Allongez la durée ou réduisez la"
                             + " taille du texte.", r.speed())));
         }
@@ -566,15 +669,15 @@ public class MainView {
                 String fix = needed <= videoDuration
                         ? String.format(Locale.FRANCE, "Pour qu'elle suive, mettez la durée à %.0f s au moins.", needed)
                         : "Même sur toute la vidéo ce serait trop rapide : espacez les lignes ou raccourcissez le texte.";
-                list.add(message(Styles.WARNING, "La voix aura du retard sur le texte",
+                list.add(advice("warning", "La voix aura du retard sur le texte",
                         "Une voix lit environ une ligne toutes les 2 s. " + fix));
             }
         }
         if (!r.ffmpeg()) {
-            list.add(message(Styles.WARNING, "ffmpeg n'est pas installé",
+            list.add(advice("warning", "ffmpeg n'est pas installé",
                     "Sans lui : pas de son, pas de WebM/GIF ni de narration. Installez-le avec « brew install ffmpeg »."));
         } else if (audioSwitch.isSelected() && !r.hasAudio()) {
-            list.add(message(Styles.ACCENT, "Cette vidéo n'a pas de son",
+            list.add(advice("info", "Cette vidéo n'a pas de son",
                     "La vidéo produite sera muette" + (narrationSwitch.isSelected() ? ", à part la voix." : ".")));
         }
         return list;
@@ -590,15 +693,77 @@ public class MainView {
         return Math.max(Math.min(0.5, videoDuration), Math.min(wanted, videoDuration));
     }
 
-    private static Message message(String style, String title, String text) {
-        Message m = new Message(title, text);
-        m.getStyleClass().add(style);
-        return m;
+    /** Un conseil : icône + titre + phrase. kind = warning (ambre), info (neutre) ou danger (rouge). */
+    private static Node advice(String kind, String title, String text) {
+        Ikon icon = switch (kind) {
+            case "info" -> Feather.INFO;
+            case "danger" -> Feather.ALERT_CIRCLE;
+            default -> Feather.ALERT_TRIANGLE;
+        };
+        Label t = styled(new Label(title), "advice-title");
+        Label s = styled(new Label(text), "advice-text");
+        s.setWrapText(true);
+        VBox texts = new VBox(1, t, s);
+        HBox.setHgrow(texts, Priority.ALWAYS);
+        HBox box = new HBox(new FontIcon(icon), texts);
+        box.getStyleClass().addAll("advice", kind);
+        box.setAlignment(Pos.TOP_LEFT);
+        return box;
+    }
+
+    /** Pastille d'état de la barre d'outils : ok (vert), busy (ambre), error (rouge), ou neutre. */
+    private void setChip(String kind, String text) {
+        statusChip.getStyleClass().removeAll("ok", "busy", "error");
+        if (kind != null) {
+            statusChip.getStyleClass().add(kind);
+        }
+        statusChipText.setText(text);
+    }
+
+    /** Titre de la barre d'outils, de la fenêtre et texte de l'écran vide selon les fichiers choisis. */
+    private void updateHeader() {
+        Path v = input.get();
+        if (v == null) {
+            docTitle.setText("Nouveau générique");
+            docMeta.setText("Ajoutez une vidéo et un texte pour commencer");
+            stage.setTitle("Générique vidéo");
+            setChip(null, "Aucune vidéo");
+        } else {
+            docTitle.setText(baseName(v));
+            docMeta.setText(videoSource.metaText() + (credits.get() == null ? "" : "  ·  "
+                    + credits.get().getFileName()));
+            stage.setTitle(v.getFileName() + " — Générique vidéo");
+            if (credits.get() == null) {
+                setChip(null, "Texte manquant");
+            }
+        }
+        timeline.videoNameProperty().set(v == null ? "" : v.getFileName().toString());
+        updateEmptyState();
+    }
+
+    private void updateEmptyState() {
+        boolean empty = previewImage.getImage() == null;
+        emptyState.setVisible(empty);
+        previewImage.setVisible(!empty);
+        if (input.get() == null && credits.get() == null) {
+            emptyTitle.setText("Glissez une vidéo et un texte ici");
+            emptyText.setText("Le générique défilera sur la fin de la vidéo. L'aperçu se met à jour à chaque"
+                    + " réglage, sans rien lancer.");
+        } else if (input.get() == null) {
+            emptyTitle.setText("Il manque la vidéo");
+            emptyText.setText("Ajoutez la vidéo sur laquelle le générique doit défiler.");
+        } else if (credits.get() == null) {
+            emptyTitle.setText("Il manque le texte du générique");
+            emptyText.setText("Un fichier .txt : une ligne par ligne du générique, « # » devant un titre.");
+        } else {
+            emptyTitle.setText("Aperçu impossible");
+            emptyText.setText("Le détail du problème est affiché en dessous.");
+        }
     }
 
     // =================================================================================== fichiers
 
-    private void chooseInput() {
+    void chooseInput() {
         File f = chooser("Choisir la vidéo", new FileChooser.ExtensionFilter("Vidéos",
                 VIDEO_EXTENSIONS.stream().map(e -> "*." + e).toList())).showOpenDialog(stage);
         if (f != null) {
@@ -606,7 +771,7 @@ public class MainView {
         }
     }
 
-    private void chooseCredits() {
+    void chooseCredits() {
         File f = chooser("Choisir le texte du générique", new FileChooser.ExtensionFilter("Texte", "*.txt"))
                 .showOpenDialog(stage);
         if (f != null) {
@@ -618,7 +783,7 @@ public class MainView {
     void setInput(Path path) {
         try {
             VideoInfo info = VideoProcessor.probe(path);
-            videoTile.show(path, String.format(Locale.FRANCE, "%d × %d · %.1f s · %.2f im/s", info.width(),
+            videoSource.show(path, String.format(Locale.FRANCE, "%d × %d · %.1f s · %.0f im/s", info.width(),
                     info.height(), info.durationSeconds(), info.fps()));
         } catch (Exception e) {
             Dialogs.warning(stage, "Vidéo illisible", Dialogs.userMessage(e));
@@ -630,18 +795,20 @@ public class MainView {
         if (!outputChosen) {
             output.set(withExtension(defaultOutput(input.get()), selectedExtension()));
         }
+        updateHeader();
     }
 
     void setCredits(Path path) {
         try {
             CreditsText text = new CreditsReader().read(path);
             long titles = text.lines().stream().filter(l -> l.title()).count();
-            creditsTile.show(path, text.spokenLines().size() + " lignes, dont " + titles + " titres");
+            creditsSource.show(path, text.spokenLines().size() + " lignes · " + titles + " titres");
         } catch (Exception e) {
             Dialogs.warning(stage, "Texte illisible", Dialogs.userMessage(e));
             return;
         }
         credits.set(path.toAbsolutePath());
+        updateHeader();
     }
 
     private void chooseOutput() {
@@ -662,20 +829,22 @@ public class MainView {
     }
 
     static Path defaultOutput(Path input) {
-        String name = input.getFileName().toString();
+        return input.resolveSibling(baseName(input) + "-generique.mp4");
+    }
+
+    private static String baseName(Path file) {
+        String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
-        String base = dot > 0 ? name.substring(0, dot) : name;
-        return input.resolveSibling(base + "-generique.mp4");
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     private static Path withExtension(Path file, String ext) {
-        String name = file.getFileName().toString();
-        int dot = name.lastIndexOf('.');
-        return file.resolveSibling((dot > 0 ? name.substring(0, dot) : name) + "." + ext);
+        return file.resolveSibling(baseName(file) + "." + ext);
     }
 
     private String selectedExtension() {
-        return FORMATS.stream().filter(f -> f[0].equals(formatCombo.getValue())).findFirst().orElseThrow()[1];
+        return FORMATS.stream().filter(f -> f[0].equals(exportSheet.formatCombo.getValue())).findFirst()
+                .orElse(FORMATS.get(0))[1];
     }
 
     /** 11.4 — Format choisi dans la liste → même nom de fichier, nouvelle extension. */
@@ -689,7 +858,7 @@ public class MainView {
     private void syncFormatWithOutput() {
         String name = output.get().toString().toLowerCase(Locale.ROOT);
         FORMATS.stream().filter(f -> name.endsWith("." + f[1])).findFirst()
-                .ifPresent(f -> formatCombo.setValue(f[0]));
+                .ifPresent(f -> exportSheet.formatCombo.setValue(f[0]));
     }
 
     /** 12 — échantillon de la voix à cloner. */
@@ -791,7 +960,54 @@ public class MainView {
         }
     }
 
-    // =================================================================================== rendu (09.6 / 10)
+    // =================================================================================== export (09.6 / 10)
+
+    /** Branche les boutons de la feuille d'export sur la logique de cette classe. */
+    private void wireExportSheet() {
+        for (String[] f : FORMATS) {
+            exportSheet.formatCombo.getItems().add(f[0]);
+        }
+        exportSheet.formatCombo.setValue(FORMATS.get(0)[0]);
+        exportSheet.formatCombo.setOnAction(e -> applyFormatToOutput());
+        exportSheet.outputName.textProperty().bind(Bindings.createStringBinding(
+                () -> output.get() == null ? "—" : output.get().getFileName().toString(), output));
+        exportSheet.changeOutput.setOnAction(e -> chooseOutput());
+        exportSheet.onClose = () -> modal.hide();
+        exportSheet.onExport = this::launch;
+        exportSheet.onCancel = () -> {
+            if (currentTask != null) {
+                currentTask.cancel(); // le moteur le verra via isCancelled() à l'image suivante
+            }
+        };
+        exportSheet.onOpen = () -> hostServices.showDocument(lastOutput.toUri().toString());
+        exportSheet.onReveal = () -> hostServices.showDocument(lastOutput.getParent().toUri().toString());
+    }
+
+    /** Ouvre la feuille d'export sur l'étape « prête », avec le résumé de ce qui va être produit. */
+    void openExport() {
+        if (missingFile.get() || isRendering()) {
+            return;
+        }
+        exportSheet.showReady(summary());
+        modal.show(exportSheet);
+    }
+
+    /** Résumé lisible du rendu à venir, tiré du dernier aperçu (donc exactement ce qu'on a vu). */
+    private List<String[]> summary() {
+        List<String[]> rows = new ArrayList<>();
+        if (lastPreview != null) {
+            VideoInfo v = lastPreview.analysis().video();
+            rows.add(new String[]{"Vidéo", String.format(Locale.FRANCE, "%d × %d · %.1f s · %.0f im/s",
+                    v.width(), v.height(), v.durationSeconds(), v.fps())});
+            rows.add(new String[]{"Générique", String.format(Locale.FRANCE, "de %.1f s à %.1f s · %.0f px/s",
+                    lastPreview.creditsStart(), v.durationSeconds(), lastPreview.speed())});
+            rows.add(new String[]{"Son", !audioSwitch.isSelected() ? "Retiré"
+                    : lastPreview.hasAudio() ? "Conservé" : "La vidéo n'en a pas"});
+        }
+        rows.add(new String[]{"Forme", perspectiveToggle.isSelected() ? "Perspective" : "Droit"});
+        rows.add(new String[]{"Voix", narrationSwitch.isSelected() ? voiceCombo.getValue() : "Aucune"});
+        return rows;
+    }
 
     /**
      * Réglages complets pour le rendu : la vitesse est calculée à partir de la durée, exactement comme pour
@@ -807,13 +1023,16 @@ public class MainView {
                 creditsDuration(a, durationAuto, durationSlider.getValue(), preferredSpeed)));
     }
 
-    /** Valide puis lance le rendu dans un thread de fond. Accessible pour les essais automatisés. */
+    /** Valide puis lance le rendu (bouton « Exporter » de la feuille). Accessible pour les essais automatisés. */
     void launch() {
+        if (!modal.isDisplay()) {
+            modal.show(exportSheet);
+        }
         RenderSettings settings;
         try {
             settings = settingsForRender();
         } catch (Exception e) {
-            Dialogs.warning(stage, "Impossible de lancer le rendu", Dialogs.userMessage(e));
+            exportSheet.showProblem("Impossible de lancer le rendu", Dialogs.userMessage(e), null, null);
             return;
         }
         String problem = validate(settings);
@@ -828,7 +1047,7 @@ public class MainView {
             }
         }
         if (problem != null) {
-            Dialogs.warning(stage, "Impossible de lancer le rendu", problem);
+            exportSheet.showProblem("Impossible de lancer le rendu", problem, null, null);
             return;
         }
         start(settings);
@@ -906,62 +1125,52 @@ public class MainView {
         } catch (Exception e) {
             LOG.log(Level.INFO, "Réglages non mémorisés", e);
         }
-        renderMessages.getChildren().clear();
-        openButton.setDisable(true);
         Instant startTime = Instant.now();
-
         VideoProcessor processor = new VideoProcessor();
         processor.setVoiceEngine(selectedVoice); // 12 — ignoré si la narration n'est pas demandée
-        RenderTask task = new RenderTask(settings, processor,
-                w -> renderMessages.getChildren().add(message(Styles.WARNING, "Pendant le rendu", w)));
+        List<String> warnings = new ArrayList<>();
+        RenderTask task = new RenderTask(settings, processor, warnings::add);
         currentTask = task;
 
-        // Liaisons : la barre et le texte d'état suivent la tâche ; les réglages sont grisés pendant le rendu.
-        progressBar.progressProperty().bind(task.progressProperty());
-        statusLabel.textProperty().bind(task.messageProperty());
+        // Liaisons : la barre et le texte d'état suivent la tâche ; le reste est grisé pendant le rendu.
+        exportSheet.showRunning();
+        exportSheet.progress.progressProperty().bind(task.progressProperty());
+        exportSheet.status.textProperty().bind(task.messageProperty());
         sidebar.disableProperty().bind(task.runningProperty());
-        exportControls.disableProperty().bind(task.runningProperty());
-        cancelButton.disableProperty().bind(task.runningProperty().not());
-        // Pas de second rendu en parallèle : « Lancer » grisé tant que celui-ci tourne.
-        launchButton.disableProperty().bind(missingFile.or(task.runningProperty()));
+        inspector.disableProperty().bind(task.runningProperty());
+        exportButton.disableProperty().bind(missingFile.or(task.runningProperty()));
+        setChip("busy", "Rendu en cours");
 
         // Ces trois callbacks s'exécutent sur le thread JavaFX : on peut y toucher aux contrôles.
         task.setOnSucceeded(e -> {
             finish();
             lastOutput = task.getValue();
             long seconds = java.time.Duration.between(startTime, Instant.now()).toSeconds();
-            progressBar.setProgress(0);
-            renderMessages.getChildren().add(0, message(Styles.SUCCESS, "Vidéo prête en " + seconds + " s",
-                    lastOutput.toString()));
-            openButton.setDisable(false);
+            exportSheet.showDone("Vidéo prête en " + seconds + " s", lastOutput.toString()
+                    + (warnings.isEmpty() ? "" : "\n\n" + String.join("\n", warnings)));
+            setChip("ok", "Vidéo exportée");
         });
-        task.setOnCancelled(e -> {
-            finish();
-            progressBar.setProgress(0);
-            renderMessages.getChildren().add(0, message(Styles.ACCENT, "Rendu annulé", "Aucun fichier n'a été écrit."));
-        });
+        task.setOnCancelled(e -> cancelled());
         task.setOnFailed(e -> {
             finish();
-            progressBar.setProgress(0);
             Throwable error = task.getException();
             if (error instanceof RenduAnnuleException) {
-                renderMessages.getChildren().add(0, message(Styles.ACCENT, "Rendu annulé",
-                        "Aucun fichier n'a été écrit."));
+                cancelled();
                 return;
             }
             LOG.log(Level.WARNING, "Échec du rendu", error);
+            setChip("error", "Échec du rendu");
             // 10 — ffmpeg absent alors que le son est demandé : on propose de continuer sans le son.
             if (error instanceof FfmpegException && settings.keepAudio() && !new FfmpegRunner().isAvailable()) {
-                if (Dialogs.confirm(stage, "ffmpeg est introuvable",
-                        error.getMessage() + "\n\nContinuer sans la bande son ?")) {
+                exportSheet.showProblem("ffmpeg est introuvable", error.getMessage()
+                        + " Vous pouvez exporter la vidéo sans la bande son.", "Exporter sans le son", () -> {
                     audioSwitch.setSelected(false);
                     start(settings.withKeepAudio(false));
-                }
+                });
                 return;
             }
-            renderMessages.getChildren().add(0, message(Styles.DANGER, "Le rendu a échoué",
-                    Dialogs.userMessage(error)));
-            Dialogs.error(stage, "Le rendu a échoué", error);
+            exportSheet.showProblem("Le rendu a échoué", Dialogs.userMessage(error), "Détails techniques",
+                    () -> Dialogs.error(stage, "Le rendu a échoué", error));
         });
 
         // 09.6 — le rendu tourne dans un thread SÉPARÉ. Daemon : il ne retient pas la fermeture de l'appli.
@@ -971,8 +1180,19 @@ public class MainView {
         thread.start();
     }
 
+    private void cancelled() {
+        finish();
+        setChip(null, "Rendu annulé");
+        exportSheet.showProblem("Rendu annulé", "Aucun fichier n'a été écrit.", "Recommencer", this::launch);
+    }
+
+    /**
+     * Vrai entre le lancement du rendu et sa fin. On teste « pas encore fini » (isDone) plutôt que isRunning :
+     * une Task ne passe à l'état RUNNING qu'un instant APRÈS thread.start() (le changement d'état est transmis
+     * au thread JavaFX par Platform.runLater), et un aperçu pouvait se glisser dans ce petit trou.
+     */
     private boolean isRendering() {
-        return currentTask != null && currentTask.isRunning();
+        return currentTask != null && !currentTask.isDone();
     }
 
     /**
@@ -996,15 +1216,13 @@ public class MainView {
 
     /** Défait les liaisons de la tâche terminée pour remettre l'interface dans son état normal. */
     private void finish() {
-        progressBar.progressProperty().unbind();
-        statusLabel.textProperty().unbind();
+        exportSheet.progress.progressProperty().unbind();
+        exportSheet.status.textProperty().unbind();
         sidebar.disableProperty().unbind();
         sidebar.setDisable(false);
-        exportControls.disableProperty().unbind();
-        exportControls.setDisable(false);
-        cancelButton.disableProperty().unbind();
-        cancelButton.setDisable(true);
-        launchButton.disableProperty().bind(missingFile);
+        inspector.disableProperty().unbind();
+        inspector.setDisable(false);
+        exportButton.disableProperty().bind(missingFile);
     }
 
     // =================================================================================== petits utilitaires
@@ -1034,15 +1252,12 @@ public class MainView {
         return currentTask;
     }
 
-    /** Texte de tous les messages affichés (pour DevRun). */
-    String messagesText() {
-        StringBuilder sb = new StringBuilder();
-        for (VBox box : List.of(liveMessages, renderMessages)) {
-            for (Node n : box.getChildren()) {
-                if (n instanceof Message m) {
-                    sb.append("[").append(m.getTitle()).append("] ").append(m.getDescription()).append(" ");
-                }
-            }
+    /** Texte de l'état du rendu et des conseils affichés (pour DevRun). */
+    String statusText() {
+        StringBuilder sb = new StringBuilder(statusChipText.getText()).append(" — ")
+                .append(exportSheet.status.getText());
+        for (Node n : adviceBox.getChildren()) {
+            n.lookupAll(".label").forEach(l -> sb.append(" | ").append(((Label) l).getText()));
         }
         return sb.toString();
     }
@@ -1073,32 +1288,75 @@ public class MainView {
         node.managedProperty().bind(condition);
     }
 
-    private static Label sectionTitle(String text) {
-        Label l = new Label(text.toUpperCase(Locale.FRANCE));
-        l.getStyleClass().addAll(Styles.TEXT_SMALL, Styles.TEXT_MUTED, Styles.TEXT_BOLD);
-        return l;
+    /** Un groupe de boutons bascule où il reste toujours un choix (recliquer le choix actif ne le décoche pas). */
+    private static void keepOneSelected(ToggleGroup group) {
+        group.selectedToggleProperty().addListener((obs, old, now) -> {
+            if (now == null && old != null) {
+                old.setSelected(true);
+            }
+        });
     }
 
-    /** Un réglage : son nom au-dessus, le contrôle, et éventuellement une phrase d'aide en petit. */
-    private static VBox field(String label, Node control, String... help) {
-        Label l = new Label(label);
-        l.getStyleClass().add(Styles.TEXT_BOLD);
-        VBox box = new VBox(6, l, control);
-        for (String h : help) {
-            Label hl = new Label(h);
-            hl.setWrapText(true);
-            hl.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
-            box.getChildren().add(hl);
+    private static <T extends Node> T styled(T node, String styleClass) {
+        node.getStyleClass().add(styleClass);
+        return node;
+    }
+
+    /** Une section de l'inspecteur : titre en petites capitales, puis ses réglages. */
+    private static VBox section(Ikon icon, String title, Node... content) {
+        Label label = styled(new Label(title.toUpperCase(Locale.FRANCE), new FontIcon(icon)), "section-label");
+        label.setGraphicTextGap(6);
+        VBox box = new VBox(label);
+        box.getChildren().addAll(content);
+        box.getStyleClass().add("section");
+        return box;
+    }
+
+    /** Un réglage : son nom au-dessus, puis le contrôle. */
+    private static VBox field(String label, Node control) {
+        return new VBox(6, styled(new Label(label), "field-label"), control);
+    }
+
+    /** Un curseur : nom à gauche, valeur à droite, curseur dessous, aide éventuelle en petit. */
+    private static VBox sliderField(String label, Label value, Slider slider, String help) {
+        value.getStyleClass().add("field-value");
+        HBox top = new HBox(styled(new Label(label), "field-label"), new Spacer(), value);
+        slider.setMaxWidth(Double.MAX_VALUE);
+        VBox box = new VBox(4, top, slider);
+        if (help != null) {
+            Label h = styled(new Label(help), "help");
+            h.setWrapText(true);
+            box.getChildren().add(h);
         }
         return box;
     }
 
-    private static HBox sliderRow(Slider slider, Label value) {
-        value.setMinWidth(56);
-        HBox.setHgrow(slider, Priority.ALWAYS);
-        slider.setMaxWidth(Double.MAX_VALUE);
-        HBox box = new HBox(10, slider, value);
-        box.setAlignment(Pos.CENTER_LEFT);
+    /** Un interrupteur : nom à gauche, interrupteur à droite (comme dans les Réglages de macOS). */
+    private static VBox switchRow(String label, ToggleSwitch toggle, String help) {
+        Label l = styled(new Label(label), "field-label");
+        l.setWrapText(true);
+        HBox row = new HBox(10, l, new Spacer(), toggle);
+        row.setAlignment(Pos.CENTER_LEFT);
+        // Cliquer sur le libellé bascule aussi l'interrupteur (zone de clic plus grande).
+        l.setOnMouseClicked(e -> toggle.setSelected(!toggle.isSelected()));
+        VBox box = new VBox(2, row);
+        if (help != null) {
+            Label h = styled(new Label(help), "help");
+            h.setWrapText(true);
+            box.getChildren().add(h);
+        }
+        return box;
+    }
+
+    /** Contrôle segmenté : boutons collés dans un « creux », le choix actif en relief (voir generique.css). */
+    private static HBox segmented(ToggleButton... buttons) {
+        HBox box = new HBox();
+        box.getStyleClass().add("segmented");
+        for (ToggleButton b : buttons) {
+            b.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(b, Priority.ALWAYS);
+            box.getChildren().add(b);
+        }
         return box;
     }
 }

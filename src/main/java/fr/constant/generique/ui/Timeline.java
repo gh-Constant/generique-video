@@ -1,63 +1,80 @@
 package fr.constant.generique.ui;
 
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
+import javafx.geometry.HPos;
+import javafx.geometry.VPos;
 import javafx.scene.control.Label;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 
 import java.util.Locale;
 import java.util.function.DoubleConsumer;
 
 /**
- * Frise de la vidéo : toute la durée en gris, la partie où passe le générique en couleur d'accent, et un curseur
- * (la tête de lecture) à l'instant affiché dans l'aperçu. Cliquer ou glisser dessus choisit l'instant de l'aperçu.
+ * Frise multipiste, comme dans un logiciel de montage :
  *
  * <pre>
- *  0 s ┌──────────────────────────┬█████████████████┐ 20,6 s
- *      │       vidéo seule        │    générique     │
- *      └──────────────────────────┴───────┃─────────┘
- *                                       aperçu
+ *              0 s    5 s    10 s   15 s   20 s      ← règle graduée
+ *  Vidéo     [ film.mp4 ━━━━━━━━━━━━━━━━━━━━━━━━━ ]
+ *  Générique              [ Générique · 12,0 s ━━ ]  ← la partie où le texte défile (couleur d'accent)
+ *  Voix                   [ Narration ━━━━━━━━━━ ]   ← seulement si la narration est activée
+ *                                  ┃                 ← tête de lecture = instant de l'aperçu
  * </pre>
  *
- * <p>Composant « fait main » : une Region qui place elle-même ses enfants dans {@link #layoutChildren()}. Les
- * couleurs viennent des variables CSS d'AtlantaFX (-color-…), donc elles suivent le thème clair/sombre.</p>
+ * Cliquer ou glisser sur la frise choisit l'instant de l'aperçu. Composant « fait main » : une Region qui place
+ * elle-même ses rectangles dans {@link #layoutChildren()} (règle de trois temps → pixels). Les couleurs viennent
+ * des classes CSS (tl-…) de generique.css, donc elles suivent le thème clair/sombre.
  */
 public class Timeline extends Region {
 
-    private static final double BAR_HEIGHT = 14;
-    private static final double LABEL_HEIGHT = 18;
+    private static final double LABEL_W = 78;   // colonne des noms de pistes
+    private static final double RULER_H = 20;   // hauteur de la règle
+    private static final double TRACK_H = 24;
+    private static final double GAP = 6;
 
-    /** Durée de la vidéo, début et fin du générique, instant de l'aperçu (secondes). */
     private final DoubleProperty duration = new SimpleDoubleProperty(0);
     private final DoubleProperty creditsStart = new SimpleDoubleProperty(0);
     private final DoubleProperty creditsEnd = new SimpleDoubleProperty(0);
     private final DoubleProperty time = new SimpleDoubleProperty(0);
+    private final BooleanProperty voice = new SimpleBooleanProperty(false);
+    private final StringProperty videoName = new SimpleStringProperty("");
 
-    private final Region bar = new Region();
-    private final Region credits = new Region();
-    private final Region head = new Region();
-    private final Label startLabel = new Label("0 s");
-    private final Label endLabel = new Label();
-    private final Label creditsLabel = new Label();
+    private final Label videoLabel = styled(new Label("Vidéo"), "tl-track-label");
+    private final Label creditsLabel = styled(new Label("Générique"), "tl-track-label");
+    private final Label voiceLabel = styled(new Label("Voix"), "tl-track-label");
+    private final Region videoBg = styled(new Region(), "tl-track-bg");
+    private final Region creditsBg = styled(new Region(), "tl-track-bg");
+    private final Region voiceBg = styled(new Region(), "tl-track-bg");
+    private final Region videoClip = styled(new Region(), "tl-video");
+    private final Region creditsClip = styled(new Region(), "tl-credits");
+    private final Region voiceClip = styled(new Region(), "tl-voice");
+    private final Label videoText = styled(new Label(), "tl-clip-label");
+    private final Label creditsText = styled(new Label(), "tl-clip-label");
+    private final Label voiceText = styled(new Label("Narration"), "tl-clip-label");
+    /** Graduations de la règle, recréées quand la largeur ou la durée change. */
+    private final Pane ticks = new Pane();
+    private final Region playhead = styled(new Region(), "tl-playhead");
+    private final Region knob = styled(new Region(), "tl-head-knob");
     private DoubleConsumer onSeek = t -> { };
 
     public Timeline() {
-        bar.setStyle("-fx-background-color: -color-bg-subtle; -fx-background-radius: 7;"
-                + " -fx-border-color: -color-border-default; -fx-border-radius: 7;");
-        credits.setStyle("-fx-background-color: -color-accent-emphasis; -fx-background-radius: 7;");
-        head.setStyle("-fx-background-color: -color-fg-default; -fx-background-radius: 2;");
-        for (Label l : new Label[]{startLabel, endLabel, creditsLabel}) {
-            l.getStyleClass().add("text-small");
-            l.getStyleClass().add("text-muted");
-        }
-        getChildren().addAll(bar, credits, head, startLabel, endLabel, creditsLabel);
-        setMinHeight(BAR_HEIGHT + LABEL_HEIGHT + 8);
-        setPrefHeight(BAR_HEIGHT + LABEL_HEIGHT + 8);
-        // Toute modification d'une des valeurs redemande une mise en page (donc un redessin).
-        for (DoubleProperty p : new DoubleProperty[]{duration, creditsStart, creditsEnd, time}) {
+        getChildren().addAll(ticks, videoLabel, creditsLabel, voiceLabel, videoBg, creditsBg, voiceBg,
+                videoClip, creditsClip, voiceClip, videoText, creditsText, voiceText, playhead, knob);
+        ticks.setMouseTransparent(true);
+        videoText.textProperty().bind(videoName);
+        // Toute modification d'une valeur redemande une mise en page (donc un redessin).
+        for (DoubleProperty p : new DoubleProperty[]{creditsStart, creditsEnd, time}) {
             p.addListener((obs, old, v) -> requestLayout());
         }
+        duration.addListener((obs, old, v) -> rebuildTicks());
+        widthProperty().addListener((obs, old, v) -> rebuildTicks());
+        voice.addListener((obs, old, v) -> requestParentLayout()); // une piste de plus : la hauteur change
         // Clic ou glissé : on convertit l'abscisse de la souris en temps.
         setOnMousePressed(this::seek);
         setOnMouseDragged(this::seek);
@@ -65,46 +82,120 @@ public class Timeline extends Region {
     }
 
     private void seek(MouseEvent e) {
-        if (duration.get() <= 0) {
+        double width = getWidth() - LABEL_W;
+        if (duration.get() <= 0 || width <= 0) {
             return;
         }
-        double ratio = Math.max(0, Math.min(1, e.getX() / getWidth()));
+        double ratio = Math.max(0, Math.min(1, (e.getX() - LABEL_W) / width));
         onSeek.accept(ratio * duration.get());
     }
 
     @Override
+    protected double computePrefHeight(double width) {
+        int rows = voice.get() ? 3 : 2;
+        return RULER_H + rows * (TRACK_H + GAP);
+    }
+
+    @Override
+    protected double computeMinHeight(double width) {
+        return computePrefHeight(width);
+    }
+
+    @Override
     protected void layoutChildren() {
-        double w = getWidth();
+        double x0 = LABEL_W;
+        double w = Math.max(1, getWidth() - LABEL_W);
         double d = duration.get();
-        bar.resizeRelocate(0, 0, w, BAR_HEIGHT);
-        if (d <= 0) {
-            credits.setVisible(false);
-            head.setVisible(false);
-            endLabel.setText("");
-            creditsLabel.setText("");
+        ticks.resizeRelocate(x0, 0, w, RULER_H);
+
+        // Les pistes, de haut en bas.
+        Label[] labels = {videoLabel, creditsLabel, voiceLabel};
+        Region[] backgrounds = {videoBg, creditsBg, voiceBg};
+        for (int i = 0; i < 3; i++) {
+            boolean shown = i < 2 || voice.get();
+            labels[i].setVisible(shown);
+            backgrounds[i].setVisible(shown);
+            double y = rowY(i);
+            layoutInArea(labels[i], 0, y, LABEL_W, TRACK_H, 0, HPos.LEFT, VPos.CENTER);
+            backgrounds[i].resizeRelocate(x0, y, w, TRACK_H);
+        }
+
+        boolean ready = d > 0;
+        for (Region r : new Region[]{videoClip, creditsClip, playhead, knob, videoText, creditsText}) {
+            r.setVisible(ready);
+        }
+        voiceClip.setVisible(ready && voice.get());
+        voiceText.setVisible(ready && voice.get());
+        if (!ready) {
             return;
         }
-        // Règle de trois : un instant t est à t / d de la largeur.
-        double x0 = w * creditsStart.get() / d;
-        double x1 = w * Math.min(d, creditsEnd.get()) / d;
-        credits.setVisible(true);
-        credits.resizeRelocate(x0, 0, Math.max(4, x1 - x0), BAR_HEIGHT);
-        head.setVisible(true);
-        double xh = w * Math.max(0, Math.min(d, time.get())) / d;
-        head.resizeRelocate(xh - 1.5, -4, 3, BAR_HEIGHT + 8);
+        // Règle de trois : un instant t est à t / d de la largeur de la piste.
+        double xs = x0 + w * creditsStart.get() / d;
+        double xe = x0 + w * Math.min(d, creditsEnd.get()) / d;
+        place(videoClip, videoText, x0, x0 + w, rowY(0));
+        creditsText.setText("Générique · " + format(creditsEnd.get() - creditsStart.get()));
+        place(creditsClip, creditsText, xs, xe, rowY(1));
+        place(voiceClip, voiceText, xs, xe, rowY(2));
 
-        endLabel.setText(format(d));
-        creditsLabel.setText("générique " + format(creditsStart.get()) + " → " + format(creditsEnd.get()));
-        double y = BAR_HEIGHT + 6;
-        layoutInArea(startLabel, 0, y, 60, LABEL_HEIGHT, 0, javafx.geometry.HPos.LEFT, javafx.geometry.VPos.TOP);
-        layoutInArea(endLabel, w - 80, y, 80, LABEL_HEIGHT, 0, javafx.geometry.HPos.RIGHT, javafx.geometry.VPos.TOP);
-        double cw = creditsLabel.prefWidth(-1);
-        double cx = Math.max(60, Math.min(w - 80 - cw, (x0 + x1) / 2 - cw / 2)); // centré sous la zone, sans déborder
-        layoutInArea(creditsLabel, cx, y, cw, LABEL_HEIGHT, 0, javafx.geometry.HPos.LEFT, javafx.geometry.VPos.TOP);
+        double xh = x0 + w * Math.max(0, Math.min(d, time.get())) / d;
+        double bottom = rowY(voice.get() ? 2 : 1) + TRACK_H;
+        playhead.resizeRelocate(Math.round(xh) - 1, 6, 2, bottom - 6);
+        knob.resizeRelocate(Math.round(xh) - 5, 2, 10, 10);
+    }
+
+    private static double rowY(int row) {
+        return RULER_H + row * (TRACK_H + GAP);
+    }
+
+    /** Un « clip » de xStart à xEnd sur la piste, avec son nom dedans s'il y a la place. */
+    private void place(Region clip, Label text, double xStart, double xEnd, double y) {
+        double width = Math.max(4, xEnd - xStart);
+        clip.resizeRelocate(xStart, y, width, TRACK_H);
+        text.setVisible(clip.isVisible() && width > 48);
+        layoutInArea(text, xStart + 8, y, Math.max(0, width - 16), TRACK_H, 0, HPos.LEFT, VPos.CENTER);
+    }
+
+    /**
+     * Graduations : on choisit un pas (0,5 s, 1 s, 2 s, 5 s…) qui laisse au moins 56 px entre deux étiquettes,
+     * pour que la règle reste lisible quelle que soit la durée de la vidéo et la largeur de la fenêtre.
+     */
+    private void rebuildTicks() {
+        ticks.getChildren().clear();
+        double d = duration.get();
+        double w = getWidth() - LABEL_W;
+        if (d <= 0 || w <= 0) {
+            requestLayout();
+            return;
+        }
+        double step = 60;
+        for (double s : new double[]{0.5, 1, 2, 5, 10, 15, 30, 60}) {
+            if (w * s / d >= 56) {
+                step = s;
+                break;
+            }
+        }
+        for (double t = 0; t <= d + 1e-9; t += step) {
+            double x = Math.round(w * t / d);
+            Region tick = styled(new Region(), "tl-tick");
+            tick.setPrefSize(1, 6);
+            tick.relocate(x, RULER_H - 7);
+            ticks.getChildren().add(tick);
+            if (x + 34 < w) { // pas d'étiquette coupée au bord droit
+                Label label = styled(new Label(step < 1 ? format(t) : String.format("%.0f s", t)), "tl-tick-label");
+                label.relocate(x + 3, 0);
+                ticks.getChildren().add(label);
+            }
+        }
+        requestLayout();
     }
 
     static String format(double seconds) {
         return String.format(Locale.FRANCE, "%.1f s", seconds);
+    }
+
+    private static <T extends Region> T styled(T node, String styleClass) {
+        node.getStyleClass().add(styleClass);
+        return node;
     }
 
     public void setOnSeek(DoubleConsumer onSeek) {
@@ -125,5 +216,13 @@ public class Timeline extends Region {
 
     public DoubleProperty timeProperty() {
         return time;
+    }
+
+    public BooleanProperty voiceProperty() {
+        return voice;
+    }
+
+    public StringProperty videoNameProperty() {
+        return videoName;
     }
 }
