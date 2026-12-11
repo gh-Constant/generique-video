@@ -24,12 +24,21 @@ import java.util.function.Consumer;
  * Outils communs aux moteurs de voix (étape 12) : lancer un programme externe, mesurer un WAV, écrire du JSON.
  * Regroupés ici pour que chaque moteur ne contienne que ce qui lui est propre.
  */
-final class VoiceSupport {
+public final class VoiceSupport {
 
     /** Nombre de lignes de log gardées pour le message d'erreur (comme FfmpegRunner). */
     private static final int TAIL_LINES = 12;
 
     private VoiceSupport() {
+    }
+
+    /**
+     * Dossier {@code voice/} du projet (modèles, environnement Python, script). Par défaut le dossier courant ;
+     * l'application empaquetée (.app, voir scripts/package-mac.sh) est lancée depuis « / » par le Finder :
+     * elle reçoit le vrai dossier du projet par la propriété {@code -Dgenerique.home=…}.
+     */
+    public static Path voiceDir() {
+        return Path.of(System.getProperty("generique.home", "")).resolve("voice");
     }
 
     /**

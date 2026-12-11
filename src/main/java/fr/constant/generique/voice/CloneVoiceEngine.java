@@ -48,12 +48,12 @@ public class CloneVoiceEngine implements VoiceEngine {
 
     /** Le venv du projet s'il existe (voice/.venv), sinon le python3 du système. */
     public static Path defaultPython() {
-        Path venv = Path.of("voice", ".venv", "bin", "python");
+        Path venv = VoiceSupport.voiceDir().resolve(".venv/bin/python");
         return Files.isExecutable(venv) ? venv : VoiceSupport.findOnPath("python3");
     }
 
     public static Path defaultScript() {
-        return Path.of("voice", "speak.py");
+        return VoiceSupport.voiceDir().resolve("speak.py");
     }
 
     @Override

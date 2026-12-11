@@ -31,7 +31,7 @@ public class PiperVoiceEngine implements VoiceEngine {
 
     /** piper du venv du projet (pip install piper-tts), sinon celui du PATH, sinon null. */
     public static Path defaultExecutable() {
-        Path venv = Path.of("voice", ".venv", "bin", "piper");
+        Path venv = VoiceSupport.voiceDir().resolve(".venv/bin/piper");
         return Files.isExecutable(venv) ? venv : VoiceSupport.findOnPath("piper");
     }
 
