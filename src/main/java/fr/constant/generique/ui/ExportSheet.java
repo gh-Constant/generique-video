@@ -75,7 +75,7 @@ public class ExportSheet extends VBox {
         Button export = button("Exporter", Styles.ACCENT, onExport);
         export.setGraphic(new FontIcon(Feather.DOWNLOAD));
         export.setDefaultButton(true);
-        set(header("Exporter la vidéo", "La vidéo d'origine n'est pas modifiée : un nouveau fichier est créé."),
+        set(header("Exporter la vidéo", null),
                 grid, field("Format", formatCombo), field("Enregistrer sous", file), buttons(cancel, export));
     }
 
@@ -83,7 +83,7 @@ public class ExportSheet extends VBox {
     void showRunning() {
         Button cancel = button("Annuler le rendu", Styles.DANGER, onCancel);
         HBox top = new HBox(percent, new Spacer());
-        set(header("Rendu en cours…", "Vous pouvez continuer à régler l'aperçu après la fin du rendu."),
+        set(header("Rendu en cours…", null),
                 new VBox(8, top, progress, status), buttons(cancel));
     }
 
@@ -92,7 +92,7 @@ public class ExportSheet extends VBox {
         Label where = styled(new Label(path), "path");
         where.setWrapText(true);
         Button close = button("Fermer", Styles.FLAT, onClose);
-        Button reveal = button("Afficher dans le dossier", null, onReveal);
+        Button reveal = button("Afficher dans le Finder", null, onReveal);
         Button open = button("Ouvrir la vidéo", Styles.ACCENT, onOpen);
         open.setGraphic(new FontIcon(Feather.PLAY));
         open.setDefaultButton(true);
@@ -120,6 +120,9 @@ public class ExportSheet extends VBox {
 
     private static VBox header(String title, String text) {
         Label t = styled(new Label(title), "sheet-title");
+        if (text == null) {
+            return new VBox(t);
+        }
         Label s = styled(new Label(text), "sheet-text");
         s.setWrapText(true);
         return new VBox(4, t, s);

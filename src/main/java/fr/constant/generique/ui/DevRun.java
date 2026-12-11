@@ -27,6 +27,8 @@ public final class DevRun {
         boolean cancelMid = false;
         boolean exportSheet = false;
         double preview = -1;
+        boolean openText = false;
+        boolean openVideo = false;
         for (int i = 0; i < args.size(); i++) {
             switch (args.get(i)) {
                 case "--fill" -> view.prefill(Path.of(args.get(++i)), Path.of(args.get(++i)), Path.of(args.get(++i)));
@@ -54,6 +56,26 @@ public final class DevRun {
                         default -> MainView.VOICE_TEST;
                     });
                 }
+                case "--switch-theme" -> { // change de thème APRÈS l'affichage (comme un clic sur soleil/lune)
+                    AppTheme.Mode m = AppTheme.Mode.valueOf(args.get(++i).toUpperCase(java.util.Locale.ROOT));
+                    Path shot = Path.of(args.get(++i));
+                    javafx.animation.PauseTransition later = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(3));
+                    later.setOnFinished(e -> {
+                        AppTheme.use(m);
+                        javafx.animation.PauseTransition after = new javafx.animation.PauseTransition(javafx.util.Duration.millis(400));
+                        after.setOnFinished(e2 -> shootAndExit(stage, shot));
+                        after.play();
+                    });
+                    later.play();
+                }
+                case "--reset-layout" -> view.workspace.reset(); // disposition par défaut (captures reproductibles)
+                case "--open-text" -> openText = true;     // ouvre le texte dans un onglet éditeur
+                case "--open-video" -> openVideo = true;   // ouvre la vidéo dans un onglet lecteur
+                case "--hide" -> {                          // --hide medias | reglages | frise
+                    String p = args.get(++i);
+                    (p.startsWith("m") ? view.workspace.media : p.startsWith("r") ? view.workspace.settings
+                            : view.workspace.timeline).shownProperty().set(false);
+                }
                 case "--preview" -> preview = Double.parseDouble(args.get(++i));
                 default -> System.err.println("Option ignorée : " + args.get(i));
             }
@@ -67,14 +89,24 @@ public final class DevRun {
         if (!run) {
             // L'aperçu se calcule tout seul : on attend qu'il soit affiché avant la capture.
             boolean sheet = exportSheet;
+            boolean text = openText;
+            boolean video = openVideo;
             if (end != null) {
                 view.whenPreviewReady(() -> {
+                    if (text) {
+                        view.openText(view.credits.get());
+                        view.tabs.getTabs().get(view.tabs.getTabs().size() - 1).getContent()
+                                .lookup(".text-area").requestFocus();
+                    }
+                    if (video) {
+                        view.openVideo(view.input.get());
+                    }
                     if (sheet) {
                         view.openExport(); // capture de la feuille d'export par-dessus la fenêtre
                     }
                     // Petite attente : laisser l'animation d'apparition de la feuille se terminer.
                     javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(
-                            javafx.util.Duration.millis(sheet ? 600 : 50));
+                            javafx.util.Duration.millis(sheet || video ? 2000 : 1500));
                     wait.setOnFinished(e -> shootAndExit(stage, end));
                     wait.play();
                 });

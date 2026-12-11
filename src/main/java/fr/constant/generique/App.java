@@ -42,18 +42,24 @@ public class App extends Application {
         // avec dès le début (clair ou sombre selon le choix mémorisé, ou selon macOS en mode « Système »).
         AppTheme.applyUserAgent();
         view = new MainView(stage, getHostServices());
-        stage.setTitle("Générique vidéo");
+        stage.setTitle("Générique");
         // Icône de la fenêtre (Windows/Linux ; sur Mac, celle du Dock vient de -Xdock:icon, voir pom.xml).
         for (int size : new int[]{16, 32, 64, 128, 256}) {
             stage.getIcons().add(new javafx.scene.image.Image(
                     App.class.getResourceAsStream("/fr/constant/generique/icon-" + size + ".png")));
         }
-        // Fenêtre large : réglages à gauche, aperçu à droite (il doit rester assez grand pour être utile).
-        Scene scene = new Scene(view.build(), 1360, 860);
+        // Fenêtre large : panneaux de chaque côté, l'aperçu au centre doit rester assez grand pour être utile.
+        Scene scene = new Scene(view.build(), 1440, 900);
         AppTheme.install(scene); // nos couleurs (generique.css) + suivi du thème du système
         stage.setScene(scene);
-        stage.setMinWidth(1080);
-        stage.setMinHeight(680);
+        stage.setMinWidth(960);
+        stage.setMinHeight(620);
+        // Fermeture de la fenêtre avec un texte modifié non enregistré : on demande (consume = on annule).
+        stage.setOnCloseRequest(e -> {
+            if (!view.confirmClose()) {
+                e.consume();
+            }
+        });
         stage.show();
 
         List<String> args = getParameters().getRaw();

@@ -2,6 +2,7 @@ package fr.constant.generique.ui;
 
 import fr.constant.generique.error.GeneriqueException;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.TextArea;
 import javafx.stage.Window;
@@ -52,6 +53,23 @@ public final class Dialogs {
         alert.setHeaderText(header);
         Optional<ButtonType> answer = alert.showAndWait();
         return answer.isPresent() && answer.get() == ButtonType.YES;
+    }
+
+    /** Réponse à « Enregistrer les modifications ? ». */
+    enum SaveChoice { SAVE, DISCARD, CANCEL }
+
+    /** Texte modifié non enregistré : Enregistrer / Ne pas enregistrer / Annuler (comme tous les éditeurs). */
+    public static SaveChoice askSave(Window owner, String fileName) {
+        ButtonType save = new ButtonType("Enregistrer", ButtonBar.ButtonData.YES);
+        ButtonType discard = new ButtonType("Ne pas enregistrer", ButtonBar.ButtonData.NO);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "Vos modifications seront perdues si vous ne les"
+                + " enregistrez pas.", save, discard, ButtonType.CANCEL);
+        alert.initOwner(owner);
+        AppTheme.style(alert.getDialogPane());
+        alert.setTitle("Générique vidéo");
+        alert.setHeaderText("Enregistrer les modifications de « " + fileName + " » ?");
+        ButtonType answer = alert.showAndWait().orElse(ButtonType.CANCEL);
+        return answer == save ? SaveChoice.SAVE : answer == discard ? SaveChoice.DISCARD : SaveChoice.CANCEL;
     }
 
     /**

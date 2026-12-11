@@ -52,6 +52,12 @@
       <artifactId>javafx-controls</artifactId>
       <version>${javafx.version}</version>
     </dependency>
+    <!-- Lecture des vidéos dans l'espace de travail (MediaPlayer / MediaView) : onglet « lecteur » -->
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-media</artifactId>
+      <version>${javafx.version}</version>
+    </dependency>
     <!-- OpenCV : classes Java + librairie native (macOS ARM/Intel, Linux, Windows) -->
     <dependency>
       <groupId>org.openpnp</groupId>
