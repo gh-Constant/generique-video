@@ -8,9 +8,9 @@
 ```bash
 mvn javafx:run
 ```
-Le thème se choisit en bas de la barre latérale. Les trois boutons sont : écran = **comme le système**,
-soleil = **clair**, lune = **sombre**. Le choix est mémorisé d'un lancement à l'autre. En mode « Système », la
-fenêtre suit macOS même pendant que l'application tourne.
+Le bouton soleil/lune de la barre d'outils bascule entre clair et sombre. Le menu **Affichage › Apparence**
+propose les trois modes : **Système** (comme macOS), **Clair**, **Sombre**. Le choix est mémorisé d'un lancement
+à l'autre. En mode « Système », la fenêtre suit macOS même pendant que l'application tourne.
 
 ## L'idée en une phrase
 JavaFX dessine ses contrôles avec une **feuille de style CSS**. On en empile deux :
@@ -82,6 +82,23 @@ taille se règlent en CSS (`-fx-icon-color`, `-fx-icon-size`), donc elles suiven
 thème.
 
 ## Pièges rencontrés
+- **Le sélecteur de thème ne changeait rien** (signalé par l'utilisateur). Au démarrage le thème était bon, mais
+  un clic sur « Clair » ou « Sombre » ne faisait rien. En reproduisant le clic avec `DevRun --switch-theme sombre`,
+  la console affichait `NullPointerException … ClassLoader.getResource` sur le thread « AppKit Thread ».
+  L'explication tient en trois points :
+  1. `getUserAgentStylesheet()` d'AtlantaFX renvoie un chemin **sans schéma** (`/atlantafx/base/theme/…css`) ;
+  2. JavaFX le résout avec le *class loader de contexte* du thread courant ;
+  3. sur Mac, le thread JavaFX **est** le thread AppKit de macOS, et pendant un clic son class loader de
+     contexte vaut `null`. Au démarrage (`start`), il était encore défini : voilà pourquoi seul le premier thème
+     marchait.
+
+  Correction : on donne à JavaFX une **URL complète**, trouvée par la classe du thème elle-même :
+  ```java
+  String url = theme.getClass().getResource(theme.getUserAgentStylesheet()).toExternalForm();
+  Application.setUserAgentStylesheet(url);   // « jar:file:…!/atlantafx/…/primer-dark.css »
+  ```
+  Leçon pour l'oral : un bug qui n'existe « qu'après le démarrage » vient souvent du **contexte d'exécution**
+  (thread, class loader), pas de la logique.
 - **Le fond restait blanc en thème sombre** (première version) : un panneau sans fond laisse voir celui de la
   fenêtre. Ici, `.root` reçoit `-fx-background-color: -g-canvas`.
 - **Le code hexadécimal de la pipette était coupé** (« #ffd4… ») : `-fx-color-label-visible: false` n'affiche que
@@ -92,6 +109,9 @@ thème.
   `AppTheme.use(mode)`, qui applique le mode sans l'enregistrer (contrairement à `set`).
 
 ## Questions possibles à l'oral
+- **Pourquoi le thème ne changeait-il pas au clic ?** Le chemin de la feuille AtlantaFX était relatif. JavaFX le
+  cherchait avec le class loader du thread, `null` sur le thread AppKit pendant un clic. Une URL complète
+  (`getResource(...).toExternalForm()`) ne dépend plus du thread.
 - **Pourquoi des jetons plutôt que des couleurs écrites partout ?** Pour changer une couleur à un seul endroit.
   C'est aussi ce qui permet le mode sombre : on redéfinit les jetons, pas les règles.
 - **Que fait exactement AtlantaFX ?** Il dessine les contrôles (formes, états survol/focus, animations). Nous ne
@@ -103,3 +123,4 @@ thème.
 1. On veut un accent bleu au lieu du corail. Combien de lignes de `generique.css` faut-il changer, et lesquelles ?
 2. Pourquoi `AppTheme.applyUserAgent()` est-il appelé AVANT `new Scene(...)` dans `App.start` ?
 3. Une `Alert` ouverte en mode sombre apparaît claire. Quelle ligne de `Dialogs` a été oubliée ?
+4. Pourquoi le premier thème s'appliquait-il bien au démarrage, alors que le changement au clic échouait ?

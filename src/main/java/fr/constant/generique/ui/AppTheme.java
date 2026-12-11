@@ -48,6 +48,8 @@ public final class AppTheme {
     /** Mode courant, OBSERVABLE : les boutons soleil/lune de la barre latérale le suivent. */
     private static final ObjectProperty<Mode> MODE = new SimpleObjectProperty<>(load());
     private static Scene scene;
+    /** Vrai quand la fenêtre est en sombre (mode Sombre, ou Système + macOS sombre) : l'icône soleil/lune le suit. */
+    private static final javafx.beans.property.BooleanProperty DARK = new javafx.beans.property.SimpleBooleanProperty();
 
     private AppTheme() {
     }
@@ -63,6 +65,10 @@ public final class AppTheme {
             }
         });
         apply();
+    }
+
+    public static javafx.beans.property.ReadOnlyBooleanProperty darkProperty() {
+        return DARK;
     }
 
     public static ObjectProperty<Mode> modeProperty() {
@@ -89,12 +95,20 @@ public final class AppTheme {
 
     /** Feuille AtlantaFX à poser AVANT de créer la scène (pour que tout soit dessiné dès le début). */
     public static void applyUserAgent() {
-        Application.setUserAgentStylesheet(isDark()
-                ? new PrimerDark().getUserAgentStylesheet() : new PrimerLight().getUserAgentStylesheet());
+        atlantafx.base.theme.Theme theme = isDark() ? new PrimerDark() : new PrimerLight();
+        // PIÈGE (bug « le thème ne change pas quand on clique ») : AtlantaFX donne un chemin SANS schéma
+        // (« /atlantafx/base/theme/primer-dark.css »). JavaFX le cherche alors avec le « class loader de
+        // contexte » du thread courant. Au démarrage (start) il existe ; mais sur macOS le thread JavaFX est le
+        // thread AppKit, dont ce class loader vaut null pendant un clic : NullPointerException et thème inchangé.
+        // On transforme donc nous-mêmes le chemin en URL complète (jar:file:…) : plus besoin de class loader.
+        String url = Objects.requireNonNull(theme.getClass().getResource(theme.getUserAgentStylesheet()),
+                "feuille AtlantaFX introuvable").toExternalForm();
+        Application.setUserAgentStylesheet(url);
     }
 
     private static void apply() {
         applyUserAgent();
+        DARK.set(isDark());
         if (scene != null) {
             markDark(scene.getRoot());
         }
