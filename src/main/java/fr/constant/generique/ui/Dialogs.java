@@ -20,6 +20,7 @@ public final class Dialogs {
     public static void error(Window owner, String header, Throwable error) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.initOwner(owner);
+        AppTheme.style(alert.getDialogPane()); // mêmes couleurs que la fenêtre principale
         alert.setTitle("Générique vidéo");
         alert.setHeaderText(header);
         alert.setContentText(userMessage(error));
@@ -36,6 +37,7 @@ public final class Dialogs {
     public static void warning(Window owner, String header, String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING, message, ButtonType.OK);
         alert.initOwner(owner);
+        AppTheme.style(alert.getDialogPane()); // mêmes couleurs que la fenêtre principale
         alert.setTitle("Générique vidéo");
         alert.setHeaderText(header);
         alert.showAndWait();
@@ -45,6 +47,7 @@ public final class Dialogs {
     public static boolean confirm(Window owner, String header, String message) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.YES, ButtonType.NO);
         alert.initOwner(owner);
+        AppTheme.style(alert.getDialogPane()); // mêmes couleurs que la fenêtre principale
         alert.setTitle("Générique vidéo");
         alert.setHeaderText(header);
         Optional<ButtonType> answer = alert.showAndWait();

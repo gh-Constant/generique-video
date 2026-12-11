@@ -16,6 +16,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <javafx.version>25.0.1</javafx.version>
     <atlantafx.version>2.0.1</atlantafx.version>
+    <ikonli.version>12.3.1</ikonli.version>
     <!-- Icône et nom dans le Dock : remplacés par le profil « mac » (options -Xdock, propres à macOS).
          Ailleurs, une option sans effet pour ne pas casser le lancement. -->
     <dock.icon.option>-Dgenerique.dock=aucun</dock.icon.option>
@@ -34,6 +35,17 @@
       <groupId>io.github.mkpaz</groupId>
       <artifactId>atlantafx-base</artifactId>
       <version>${atlantafx.version}</version>
+    </dependency>
+    <!-- Icônes vectorielles (police d'icônes Feather, traits fins) : new FontIcon(Feather.FILM) -->
+    <dependency>
+      <groupId>org.kordamp.ikonli</groupId>
+      <artifactId>ikonli-javafx</artifactId>
+      <version>${ikonli.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.kordamp.ikonli</groupId>
+      <artifactId>ikonli-feather-pack</artifactId>
+      <version>${ikonli.version}</version>
     </dependency>
     <dependency>
       <groupId>org.openjfx</groupId>

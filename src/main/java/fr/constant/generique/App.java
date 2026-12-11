@@ -1,5 +1,6 @@
 package fr.constant.generique;
 
+import fr.constant.generique.ui.AppTheme;
 import fr.constant.generique.ui.MainView;
 import javafx.application.Application;
 import javafx.scene.Scene;
@@ -37,8 +38,9 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
-        // AtlantaFX : le thème doit être posé AVANT de créer la scène, pour que tout soit dessiné avec dès le début.
-        fr.constant.generique.ui.Themes.apply(fr.constant.generique.ui.Themes.DEFAULT);
+        // AtlantaFX : la feuille de base doit être posée AVANT de créer la scène, pour que tout soit dessiné
+        // avec dès le début (clair ou sombre selon le choix mémorisé, ou selon macOS en mode « Système »).
+        AppTheme.applyUserAgent();
         view = new MainView(stage, getHostServices());
         stage.setTitle("Générique vidéo");
         // Icône de la fenêtre (Windows/Linux ; sur Mac, celle du Dock vient de -Xdock:icon, voir pom.xml).
@@ -47,9 +49,11 @@ public class App extends Application {
                     App.class.getResourceAsStream("/fr/constant/generique/icon-" + size + ".png")));
         }
         // Fenêtre large : réglages à gauche, aperçu à droite (il doit rester assez grand pour être utile).
-        stage.setScene(new Scene(view.build(), 1220, 800));
-        stage.setMinWidth(980);
-        stage.setMinHeight(640);
+        Scene scene = new Scene(view.build(), 1360, 860);
+        AppTheme.install(scene); // nos couleurs (generique.css) + suivi du thème du système
+        stage.setScene(scene);
+        stage.setMinWidth(1080);
+        stage.setMinHeight(680);
         stage.show();
 
         List<String> args = getParameters().getRaw();

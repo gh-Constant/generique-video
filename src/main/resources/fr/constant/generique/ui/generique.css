@@ -1,0 +1,592 @@
+/*
+ * Feuille de style de Générique vidéo — voir docs/notions/atlantafx-themes.md.
+ *
+ * 1. Jetons de couleur (« design tokens ») : des couleurs NOMMÉES par leur rôle (-g-canvas = fond, -g-ink = texte,
+ *    -g-accent = corail…) plutôt que par leur valeur. Inspirés de l'application Prior : papier chaud, encre,
+ *    un seul accent corail utilisé avec parcimonie. Le mode sombre (.root.dark) redéfinit les MÊMES noms.
+ * 2. On branche ces jetons sur les variables d'AtlantaFX (-color-…) : tous les contrôles prennent nos couleurs.
+ * 3. Styles de nos zones : barre latérale, barre d'outils, scène d'aperçu, frise, inspecteur, fenêtre d'export.
+ *
+ * En JavaFX, une « variable » CSS est une couleur « recherchée » (looked-up color) : -nom: valeur; posée sur
+ * .root, puis utilisée ailleurs par son nom. Elle est résolue au moment du dessin, donc changer la classe
+ * .dark de la racine redessine toute la fenêtre avec les nouvelles valeurs.
+ */
+
+/* ───────────────────────────── 1. Jetons : thème clair ───────────────────────────── */
+.root {
+    -g-canvas: #fafaf9;        /* fond de la fenêtre (papier chaud) */
+    -g-panel: #ffffff;         /* panneaux : barre d'outils, inspecteur, frise */
+    -g-raised: #ffffff;        /* fenêtres flottantes : menus, feuille d'export */
+    -g-surface-2: #f6f6f4;     /* creux : champs, pistes, contrôles segmentés */
+    -g-surface-3: #efefec;     /* survol d'un creux */
+    -g-well: #e9e8e4;          /* fond derrière la vidéo */
+    -g-seg-active: #ffffff;    /* segment sélectionné */
+    -g-ink: #1d1c1a;           /* texte principal */
+    -g-ink-2: #3f3d39;         /* libellés */
+    -g-muted: #6f6d67;         /* texte secondaire */
+    -g-faint: #7f7c75;         /* icônes, titres de section */
+    -g-line: #ebeae6;          /* filets */
+    -g-line-strong: #dcdad5;   /* bordures des contrôles */
+    -g-accent: #f35f43;        /* corail : traits, icônes, curseur de lecture */
+    -g-accent-fill: #c9442a;   /* fond des boutons principaux (texte blanc lisible) */
+    -g-accent-fill-hover: #b83c22;
+    -g-accent-dark: #c4401f;   /* accent utilisé comme couleur de TEXTE */
+    -g-accent-soft: #fef1ed;
+    -g-accent-line: #f8cabd;
+    -g-green: #2f7d52;  -g-green-soft: #edf6f0;  -g-green-line: #cfe6d8;
+    -g-amber: #9a5b06;  -g-amber-soft: #fdf6e9;  -g-amber-line: #f1ddb4;
+    -g-red: #d93a2b;    -g-red-soft: #fdf0ee;    -g-red-line: #f6d2cd;
+    -g-shadow: rgba(0, 0, 0, 0.10);
+
+    /* La barre latérale reste sombre dans les deux thèmes (comme Prior). */
+    -g-sidebar: #171716;
+    -g-sidebar-2: #222120;     /* survol */
+    -g-sidebar-3: #2c2b29;     /* sélection, dépôt en cours */
+    -g-sidebar-ink: #edecea;
+    -g-sidebar-muted: #9c9a94;
+    -g-sidebar-faint: #6f6d68;
+    -g-sidebar-line: rgba(255, 255, 255, 0.08);
+
+    /* ── 2. Branchement sur les variables d'AtlantaFX ── */
+    -color-bg-default: -g-panel;
+    -color-bg-overlay: -g-raised;
+    -color-bg-subtle: -g-surface-2;
+    -color-bg-inset: -g-surface-2;
+    -color-fg-default: -g-ink;
+    -color-fg-muted: -g-muted;
+    -color-fg-subtle: -g-faint;
+    -color-fg-emphasis: #ffffff;
+    -color-border-default: -g-line-strong;
+    -color-border-muted: -g-line;
+    -color-border-subtle: -g-line;
+    -color-shadow-default: -g-line;
+    -color-base-1: -g-surface-3;
+    -color-base-2: -g-line-strong;
+    -color-neutral-muted: -g-surface-3;
+    -color-neutral-subtle: -g-surface-2;
+    -color-accent-fg: -g-accent-dark;
+    -color-accent-emphasis: -g-accent-fill;
+    -color-accent-muted: -g-accent-line;
+    -color-accent-subtle: -g-accent-soft;
+    -color-accent-6: -g-accent-fill-hover;
+    -color-success-fg: -g-green;  -color-success-emphasis: -g-green;  -color-success-muted: -g-green-line;  -color-success-subtle: -g-green-soft;
+    -color-warning-fg: -g-amber;  -color-warning-emphasis: -g-amber;  -color-warning-muted: -g-amber-line;  -color-warning-subtle: -g-amber-soft;
+    -color-danger-fg: -g-red;     -color-danger-emphasis: -g-red;     -color-danger-muted: -g-red-line;     -color-danger-subtle: -g-red-soft;
+
+    -fx-font-size: 13px;
+    -fx-background-color: -g-canvas;
+}
+
+/* ───────────────────────────── 1 bis. Jetons : thème sombre ───────────────────────────── */
+/* Fond presque noir mais chaud ; les surfaces « montent » en clarté : creux < fond < panneau < flottant. */
+.root.dark {
+    -g-canvas: #191715;
+    -g-panel: #201e1c;
+    -g-raised: #262422;
+    -g-surface-2: #151311;
+    -g-surface-3: #2d2b29;
+    -g-well: #100f0e;
+    -g-seg-active: #33312e;
+    -g-ink: #efece8;
+    -g-ink-2: #d3d1cd;
+    -g-muted: #a5a39e;
+    -g-faint: #8b8883;
+    -g-line: #2f2d2b;
+    -g-line-strong: #3c3a38;
+    -g-accent-fill: #c8432a;
+    -g-accent-fill-hover: #b83c22;
+    -g-accent-dark: #fc8e71;   /* éclairci pour rester lisible sur fond sombre */
+    -g-accent-soft: #372520;
+    -g-accent-line: #6e3629;
+    -g-green: #6fc488;  -g-green-soft: #2a342a;  -g-green-line: #38503c;
+    -g-amber: #e7af5c;  -g-amber-soft: #3a3124;  -g-amber-line: #5c4a2f;
+    -g-red: #f57569;    -g-red-soft: #3c2926;    -g-red-line: #603833;
+    -g-shadow: rgba(0, 0, 0, 0.45);
+    -g-sidebar: #0f0e0c;
+    -g-sidebar-2: #1b1917;
+    -g-sidebar-3: #252220;
+}
+
+/* ───────────────────────────── Contrôles : quelques retouches ───────────────────────────── */
+.button, .toggle-button, .menu-button, .combo-box-base, .text-field, .color-picker {
+    -fx-background-radius: 7px;
+    -fx-border-radius: 7px;
+}
+.button.accent {
+    -fx-font-weight: bold;
+}
+.button.accent:hover {
+    -color-button-bg: -g-accent-fill-hover;
+    -color-button-border: -g-accent-fill-hover;
+}
+.ikonli-font-icon {
+    -fx-icon-color: -g-faint;
+    -fx-icon-size: 15px;
+}
+.button.accent .ikonli-font-icon {
+    -fx-icon-color: #ffffff;
+}
+/* Pipette : seulement le carré de couleur (le code hexadécimal ne dit rien à l'utilisateur). */
+.color-picker {
+    -fx-color-label-visible: false;
+}
+.tooltip {
+    -fx-font-size: 12px;
+}
+
+/* ───────────────────────────── 3. Barre latérale ───────────────────────────── */
+.sidebar {
+    -fx-background-color: -g-sidebar;
+    -fx-padding: 14px 10px 12px 10px;
+    -fx-spacing: 6px;
+}
+.sidebar .brand {
+    -fx-padding: 2px 6px 14px 6px;
+    -fx-spacing: 10px;
+}
+.sidebar .brand-name {
+    -fx-text-fill: -g-sidebar-ink;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.sidebar .brand-sub {
+    -fx-text-fill: -g-sidebar-muted;
+    -fx-font-size: 11.5px;
+}
+.sidebar .side-label {
+    -fx-text-fill: -g-sidebar-faint;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 10px 8px 4px 8px;
+}
+.sidebar .separator .line {
+    -fx-border-color: -g-sidebar-line;
+}
+/* Ligne « source » : une vidéo ou un texte, cliquable et accepte le glisser-déposer. */
+.source-row {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8px;
+    -fx-padding: 8px;
+    -fx-spacing: 10px;
+    -fx-cursor: hand;
+}
+.source-row:hover {
+    -fx-background-color: -g-sidebar-2;
+}
+.source-row.empty {
+    -fx-border-color: rgba(255, 255, 255, 0.16);
+    -fx-border-style: segments(4, 3);
+}
+.source-row.drag-over {
+    -fx-background-color: -g-sidebar-3;
+    -fx-border-color: -g-accent;
+    -fx-border-style: solid;
+}
+.source-row .source-icon {
+    -fx-background-color: -g-sidebar-2;
+    -fx-background-radius: 7px;
+    -fx-min-width: 32px;
+    -fx-min-height: 32px;
+    -fx-max-width: 32px;
+    -fx-max-height: 32px;
+}
+.source-row:hover .source-icon {
+    -fx-background-color: -g-sidebar-3;
+}
+.source-row .source-icon .ikonli-font-icon {
+    -fx-icon-color: -g-sidebar-muted;
+    -fx-icon-size: 16px;
+}
+.source-row.filled .source-icon .ikonli-font-icon {
+    -fx-icon-color: -g-accent;
+}
+.source-row .source-name {
+    -fx-text-fill: -g-sidebar-ink;
+    -fx-font-size: 12.5px;
+}
+.source-row .source-meta {
+    -fx-text-fill: -g-sidebar-muted;
+    -fx-font-size: 11.5px;
+}
+/* Boutons discrets en bas de la barre latérale. */
+.sidebar .button, .sidebar .menu-button, .sidebar .toggle-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -g-sidebar-muted;
+    -fx-effect: null;
+}
+.sidebar .menu-button > .label {
+    -fx-text-fill: -g-sidebar-muted;
+}
+.sidebar .menu-button > .arrow-button > .arrow {
+    -fx-background-color: -g-sidebar-faint;
+}
+.sidebar .button:hover, .sidebar .menu-button:hover, .sidebar .toggle-button:hover {
+    -fx-background-color: -g-sidebar-2;
+}
+.sidebar .menu-button:hover > .label {
+    -fx-text-fill: -g-sidebar-ink;
+}
+.sidebar .ikonli-font-icon {
+    -fx-icon-color: -g-sidebar-muted;
+}
+/* Choix du thème : trois boutons dans un « rail » (écran = système, soleil = clair, lune = sombre). */
+.theme-switch {
+    -fx-background-color: -g-sidebar-2;
+    -fx-background-radius: 8px;
+    -fx-padding: 2px;
+    -fx-spacing: 2px;
+}
+.theme-switch .toggle-button {
+    -fx-padding: 4px 7px;
+    -fx-background-radius: 6px;
+}
+.theme-switch .toggle-button:selected {
+    -fx-background-color: -g-sidebar-3;
+}
+.theme-switch .toggle-button:selected .ikonli-font-icon {
+    -fx-icon-color: -g-sidebar-ink;
+}
+
+/* ───────────────────────────── Barre d'outils ───────────────────────────── */
+.toolbar {
+    -fx-background-color: -g-panel;
+    -fx-border-color: transparent transparent -g-line transparent;
+    -fx-padding: 10px 16px;
+    -fx-spacing: 10px;
+    -fx-min-height: 54px;
+}
+.toolbar .doc-title {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.toolbar .doc-meta {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 12px;
+}
+/* Pastille d'état : « Aperçu à jour », « Calcul… », « Rendu 42 % ». */
+.status-chip {
+    -fx-background-color: -g-surface-2;
+    -fx-background-radius: 999px;
+    -fx-padding: 4px 10px 4px 8px;
+    -fx-spacing: 6px;
+}
+.status-chip .label {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 11.5px;
+}
+.status-chip .dot {
+    -fx-fill: -g-faint;
+}
+.status-chip.ok .dot {
+    -fx-fill: -g-green;
+}
+.status-chip.busy .dot {
+    -fx-fill: -g-amber;
+}
+.status-chip.error .dot {
+    -fx-fill: -g-red;
+}
+
+/* ───────────────────────────── Scène d'aperçu ───────────────────────────── */
+.stage-area {
+    -fx-background-color: -g-canvas;
+    -fx-padding: 18px 20px 12px 20px;
+    -fx-spacing: 10px;
+}
+.preview-well {
+    -fx-background-color: -g-well;
+    -fx-background-radius: 12px;
+    -fx-border-color: -g-line;
+    -fx-border-radius: 12px;
+}
+.preview-well.drag-over {
+    -fx-border-color: -g-accent;
+    -fx-border-width: 2px;
+}
+/* État vide : grande zone de dépôt au centre. */
+.empty-state {
+    -fx-spacing: 10px;
+}
+.empty-state .empty-icon {
+    -fx-background-color: -g-panel;
+    -fx-background-radius: 14px;
+    -fx-border-color: -g-line;
+    -fx-border-radius: 14px;
+    -fx-min-width: 56px;
+    -fx-min-height: 56px;
+    -fx-max-width: 56px;
+    -fx-max-height: 56px;
+}
+.empty-state .empty-icon .ikonli-font-icon {
+    -fx-icon-color: -g-accent;
+    -fx-icon-size: 24px;
+}
+.empty-state .empty-title {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+.empty-state .empty-text {
+    -fx-text-fill: -g-muted;
+    -fx-text-alignment: center;
+}
+/* Conseils sous l'aperçu (« Texte très rapide »…) : petites bandes colorées, comme les avis de Prior. */
+.advice {
+    -fx-background-color: -g-amber-soft;
+    -fx-background-radius: 8px;
+    -fx-border-color: -g-amber-line;
+    -fx-border-radius: 8px;
+    -fx-padding: 8px 12px;
+    -fx-spacing: 10px;
+}
+.advice .ikonli-font-icon {
+    -fx-icon-color: -g-amber;
+}
+.advice .advice-title {
+    -fx-text-fill: -g-ink;
+    -fx-font-weight: bold;
+    -fx-font-size: 12.5px;
+}
+.advice .advice-text {
+    -fx-text-fill: -g-ink-2;
+    -fx-font-size: 12.5px;
+}
+.advice.info {
+    -fx-background-color: -g-surface-2;
+    -fx-border-color: -g-line;
+}
+.advice.info .ikonli-font-icon {
+    -fx-icon-color: -g-muted;
+}
+.advice.danger {
+    -fx-background-color: -g-red-soft;
+    -fx-border-color: -g-red-line;
+}
+.advice.danger .ikonli-font-icon {
+    -fx-icon-color: -g-red;
+}
+
+/* ───────────────────────────── Frise multipiste ───────────────────────────── */
+.timeline-panel {
+    -fx-background-color: -g-panel;
+    -fx-border-color: -g-line transparent transparent transparent;
+    -fx-padding: 10px 16px 12px 16px;
+    -fx-spacing: 6px;
+}
+.timeline-panel .panel-title {
+    -fx-text-fill: -g-faint;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+}
+.timeline-panel .time-readout {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.tl-track-label {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 11.5px;
+}
+.tl-track-bg {
+    -fx-background-color: -g-surface-2;
+    -fx-background-radius: 6px;
+}
+.tl-video {
+    -fx-background-color: -g-surface-3;
+    -fx-background-radius: 6px;
+    -fx-border-color: -g-line-strong;
+    -fx-border-radius: 6px;
+}
+.tl-credits {
+    -fx-background-color: -g-accent-soft;
+    -fx-background-radius: 6px;
+    -fx-border-color: -g-accent;
+    -fx-border-radius: 6px;
+}
+.tl-voice {
+    -fx-background-color: -g-green-soft;
+    -fx-background-radius: 6px;
+    -fx-border-color: -g-green;
+    -fx-border-radius: 6px;
+}
+.tl-clip-label {
+    -fx-text-fill: -g-ink-2;
+    -fx-font-size: 11px;
+}
+.tl-tick {
+    -fx-background-color: -g-line-strong;
+}
+.tl-tick-label {
+    -fx-text-fill: -g-faint;
+    -fx-font-size: 10.5px;
+}
+.tl-playhead {
+    -fx-background-color: -g-accent;
+}
+.tl-head-knob {
+    -fx-background-color: -g-accent;
+    -fx-background-radius: 3px;
+}
+
+/* ───────────────────────────── Barre d'état ───────────────────────────── */
+.status-bar {
+    -fx-background-color: -g-canvas;
+    -fx-border-color: -g-line transparent transparent transparent;
+    -fx-padding: 5px 16px;
+    -fx-spacing: 14px;
+}
+.status-bar .label {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 11.5px;
+}
+
+/* ───────────────────────────── Inspecteur (réglages à droite) ───────────────────────────── */
+.inspector {
+    -fx-background-color: -g-panel;
+    -fx-border-color: transparent transparent transparent -g-line;
+}
+.inspector .scroll-pane, .inspector .scroll-pane > .viewport {
+    -fx-background-color: -g-panel;
+}
+.inspector-header {
+    -fx-padding: 0px 8px 0px 16px;
+    -fx-min-height: 54px;
+    -fx-border-color: transparent transparent -g-line transparent;
+}
+.inspector-header .inspector-title {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+}
+.section {
+    -fx-padding: 14px 16px 16px 16px;
+    -fx-spacing: 12px;
+    -fx-border-color: transparent transparent -g-line transparent;
+}
+.section-label {
+    -fx-text-fill: -g-faint;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+}
+.section-label .ikonli-font-icon {
+    -fx-icon-size: 13px;
+}
+.field-label {
+    -fx-text-fill: -g-ink-2;
+    -fx-font-size: 12.5px;
+}
+.field-value {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 12.5px;
+}
+.help {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 11.5px;
+}
+/* Contrôle segmenté : un creux, le choix actif est une « pastille » blanche en relief. */
+.segmented {
+    -fx-background-color: -g-surface-2;
+    -fx-background-radius: 8px;
+    -fx-padding: 2px;
+    -fx-spacing: 2px;
+}
+.segmented .toggle-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -g-muted;
+    -fx-background-radius: 6px;
+    -fx-padding: 5px 10px;
+    -fx-effect: null;
+}
+.segmented .toggle-button:hover {
+    -fx-text-fill: -g-ink;
+}
+.segmented .toggle-button:selected {
+    -fx-background-color: -g-seg-active;
+    -fx-text-fill: -g-ink;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.12), 3, 0, 0, 1);
+}
+.segmented .toggle-button:selected .ikonli-font-icon {
+    -fx-icon-color: -g-accent;
+}
+/* Pastilles de couleur prédéfinies. */
+.swatch {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 2px;
+    -fx-background-radius: 999px;
+    -fx-border-radius: 999px;
+    -fx-cursor: hand;
+}
+.swatch:hover {
+    -fx-border-color: -g-line-strong;
+}
+.swatch.selected {
+    -fx-border-color: -g-accent;
+    -fx-border-width: 2px;
+}
+.swatch .swatch-dot {
+    -fx-stroke: rgba(0, 0, 0, 0.18);
+}
+
+/* ───────────────────────────── Feuille d'export (fenêtre modale) ───────────────────────────── */
+.sheet {
+    -fx-background-color: -g-raised;
+    -fx-background-radius: 14px;
+    -fx-border-color: -g-line;
+    -fx-border-radius: 14px;
+    -fx-padding: 22px;
+    -fx-spacing: 16px;
+    -fx-effect: dropshadow(gaussian, -g-shadow, 40, 0, 0, 12);
+}
+.sheet .sheet-title {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+.sheet .sheet-text {
+    -fx-text-fill: -g-muted;
+}
+.sheet .summary {
+    -fx-background-color: -g-surface-2;
+    -fx-background-radius: 10px;
+    -fx-padding: 12px 14px;
+    -fx-hgap: 18px;
+    -fx-vgap: 6px;
+}
+.sheet .summary .key {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 12px;
+}
+.sheet .summary .value {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 12px;
+}
+.sheet .result-icon .ikonli-font-icon {
+    -fx-icon-size: 28px;
+}
+.sheet .result-icon.ok .ikonli-font-icon {
+    -fx-icon-color: -g-green;
+}
+.sheet .result-icon.error .ikonli-font-icon {
+    -fx-icon-color: -g-red;
+}
+.sheet .progress-bar {
+    -fx-pref-height: 8px;
+}
+.sheet .progress-bar > .bar {
+    -fx-background-color: -g-accent;
+}
+.sheet .percent {
+    -fx-text-fill: -g-ink;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+.sheet .path {
+    -fx-text-fill: -g-muted;
+    -fx-font-size: 11.5px;
+}
