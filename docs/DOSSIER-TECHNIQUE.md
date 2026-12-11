@@ -68,7 +68,7 @@ Plan de démo conseillé : glisser la vidéo et le texte → l'aperçu apparaît
 sur la frise → rendu en perspective avec son → ouvrir la vidéo → erreur volontaire (texte renommé en `.mp4`) →
 annulation → narration `say` (garder `out/essais/` prêt hors-ligne).
 
-![Interface : sources à gauche, aperçu et frise au centre, réglages à droite](images/ihm-pro-sombre.png)
+![Interface : médias à gauche, onglets et frise au centre, réglages à droite](images/ihm-pro-sombre.png)
 
 L'interface a été refaite pour l'ergonomie (aperçu toujours visible et recalculé tout seul, **durée** du générique
 au lieu d'une vitesse en px/s pour qu'il ne puisse plus être coupé, frise multipiste, conseils en direct, export
@@ -99,7 +99,8 @@ fr.constant.generique
 ├── video/     VideoProcessor                 chef d'orchestre ; ProgressListener (avancement, annulation)
 ├── audio/     FfmpegRunner, AudioRemuxer, NarrationMixer
 ├── voice/     VoiceEngine (+ Say, Clone, Piper), NarrationPlanner, NarrationPlan, SpokenLine, NarrationClip
-├── ui/        MainView, SourceRow, Timeline, ExportSheet, AppTheme, RenderTask, Dialogs, Snapshot, DevRun
+├── ui/        MainView, Workspace, DockPanel, AppMenus, MediaCard, Thumbnails, PlayerTab, EditorTab,
+│              Timeline, ExportSheet, AppTheme, RenderTask, Dialogs, Snapshot, DevRun
 ├── settings/  SettingsStore                  réglages en .properties
 └── error/     GeneriqueException + 6 sous-classes
 ```

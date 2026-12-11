@@ -1,22 +1,33 @@
-# Une interface qu'on ne peut pas « casser » : aperçu automatique, durée au lieu de vitesse
+# Une interface de vrai logiciel : aperçu automatique, panneaux, onglets, durée au lieu de vitesse
 
-| Thème sombre, forme perspective | Thème clair, narration activée (piste « Voix ») |
+| Thème sombre, forme perspective | Thème clair, forme droite |
 |---|---|
 | ![Sombre](../images/ihm-pro-sombre.png) | ![Clair](../images/ihm-pro-clair.png) |
 
-| Feuille d'export | Rendu en cours |
+| Texte ouvert dans l'éditeur | Vidéo ouverte dans le lecteur (panneau Réglages fermé) |
 |---|---|
-| ![Export](../images/ihm-pro-export.png) | ![Rendu](../images/ihm-pro-rendu.png) |
+| ![Éditeur](../images/ihm-pro-editeur.png) | ![Lecteur](../images/ihm-pro-lecteur.png) |
+
+| Feuille d'export |
+|---|
+| ![Export](../images/ihm-pro-export.png) |
 
 ## Lancer l'application
 ```bash
 mvn javafx:run
 ```
-Glissez la vidéo et le `.txt` sur la grande zone centrale, ensemble ou l'un après l'autre (ou cliquez sur les
-lignes « Sources » à gauche). L'aperçu apparaît tout seul. Chaque réglage de l'inspecteur, à droite, le recalcule ;
-cliquez sur la frise pour voir un autre instant. Quand le résultat vous plaît : **Exporter** en haut à droite (⌘E).
+Glissez la vidéo et le `.txt` sur l'aperçu, ensemble ou l'un après l'autre (ou sur les cartes du panneau
+**Médias**). L'aperçu apparaît tout seul. Chaque réglage du panneau **Réglages** le recalcule ; cliquez sur la
+frise pour voir un autre instant. Cliquez sur une carte pour **ouvrir** le fichier : le texte se modifie dans un
+onglet, la vidéo se lit. Quand le résultat vous plaît : **Exporter** en haut à droite (⌘E).
 
-Raccourcis : ⌘O choisit la vidéo, ⇧⌘O le texte, ⌘E ouvre l'export.
+Raccourcis : ⌘O ajoute une vidéo, ⇧⌘O un texte, ⌘N crée un texte, ⌘S l'enregistre, ⌘W ferme l'onglet, ⌘E exporte,
+⌥⌘1/2/3 affichent ou masquent les panneaux.
+
+Pour avoir une **vraie application** (nom « Générique » dans la barre de menus, icône, double-clic) :
+```bash
+scripts/package-mac.sh && open "target/dist/Générique.app"
+```
 
 ## Le problème de l'ancienne interface
 - **Trop d'options d'un coup.** Une colonne unique avec 15 contrôles, dont la voix clonée que personne n'utilise
@@ -75,45 +86,95 @@ public record Analysis(VideoInfo video, int textHeight, int lineCount, int minLi
 - `VideoProcessor.analyze` dessine le texte (`TextRenderer`) pour connaître sa hauteur réelle : elle dépend de la
   police, de la taille et du nombre de lignes. Ce calcul ne s'estime pas « à la main ».
 
-### 3. Une fenêtre organisée comme un logiciel de montage
+### 3. Une fenêtre organisée comme un logiciel de création (After Effects, Premiere, Photoshop)
 ```
-┌ barre latérale ┬──────── barre d'outils : titre · état · [Exporter] ────────┬ inspecteur ┐
-│ SOURCES        │                                                            │ DÉFILEMENT  │
-│  vidéo         │                  scène d'aperçu + conseils                 │ APPARENCE   │
-│  texte         ├──────────────── frise multipiste ─────────────────────────┤ SON ET VOIX │
-│ ⚙ · ▣ ☀ ☾      │ barre d'état : px/s, OpenCV, ffmpeg                        │             │
-└────────────────┴────────────────────────────────────────────────────────────┴─────────────┘
+ Générique  Fichier  Édition  Affichage  Fenêtre  Aide          ← barre de menus de macOS (ou de la fenêtre)
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ▤ test-long-720p                              ☀  ▮▯ ▭ ▯▮   ● À jour   [ Exporter ]            │
+├ MÉDIAS ──── + ✕ ┬ [Aperçu] [generique.txt ●] [clip.mp4] ──────────┬ RÉGLAGES ──────── ↺ ✕ ┤
+│ ┌────────────┐  │                                                  │ ▾ DÉFILEMENT            │
+│ │ vignette   │  │            aperçu  /  éditeur de texte           │   Forme · Durée         │
+│ └──── 0:20 ──┘  │                  /  lecteur vidéo                │ ▾ TEXTE                 │
+│ clip.mp4    ⋯   │                                                  │ ▾ VIDÉO ET SON          │
+│ ┌────────────┐  ├ FRISE ─────────────────────── 0:09 / 0:20  ▾ ✕ ─┤ ▸ VOIX (replié)         │
+│ │ ▯ page     │  │ Vidéo     [■■■■■ images de la vidéo ■■■■■]       │                         │
+│ └────────────┘  │ Générique           [ Générique          ]       │                         │
+└─────────────────┴──────────────────────────────────────────────────┴─────────────────────────┘
 ```
-C'est la disposition des logiciels de montage (Final Cut, DaVinci) et de beaucoup d'applications récentes. Ce
-qu'on **choisit** est à gauche, ce qu'on **regarde** au centre, ce qu'on **règle** à droite.
-- **Barre latérale** (toujours sombre, comme dans Prior) : les deux **sources** (`SourceRow`) affichent ce qu'on
-  sait du fichier : « 1280 × 720 · 20,0 s · 30 im/s », « 25 lignes · 6 titres ». Vides, elles ont une bordure en
-  pointillés qui invite à déposer un fichier. En bas : le menu Réglages (enregistrer, charger, revenir aux
-  valeurs par défaut) et le choix du thème.
-- **Glisser-déposer** : `setOnDragOver` accepte le dépôt seulement si le fichier a une bonne extension ; la zone
-  devient corail (classe CSS `drag-over`) pour dire « vous pouvez lâcher ici ». Sur l'aperçu, on peut déposer
-  les deux fichiers d'un coup : chacun va à sa place selon son extension.
-- **Barre d'outils** : le nom du « document » (la vidéo), ce qu'on en sait, une **pastille d'état** (vert « Aperçu
-  à jour », ambre « Calcul… » ou « Rendu en cours », rouge « Échec ») et le **seul bouton coloré** de la fenêtre :
-  Exporter. Un seul bouton d'accent = on sait toujours quelle est l'action principale.
-- **Écran vide** : tant qu'il manque un fichier, la scène affiche une grande invitation (« Glissez une vidéo et
-  un texte ici ») qui dit **ce qui manque** au lieu d'une zone grise muette.
-- **Inspecteur** : tous les réglages, en trois sections courtes. Le nom est à gauche et la valeur à droite
-  (« Durée … 12,0 s »), les interrupteurs sont alignés à droite comme dans les Réglages de macOS. La couleur se
-  choisit en un clic parmi 5 pastilles, la pipette sert pour les autres.
-- **Export dans une feuille à part** (`ExportSheet`, affichée par un `ModalPane` d'AtlantaFX) : le format et le
-  fichier de sortie ne servent qu'au moment d'exporter, donc ils ne restent pas à l'écran. La feuille passe par
-  quatre états : **prête** (résumé de ce qui va être produit), **en cours** (pourcentage, annulation),
-  **terminée** (Ouvrir / Afficher dans le dossier), **échec** (message clair + une action pour s'en sortir,
-  par exemple « Exporter sans le son » si ffmpeg manque).
-- **Options qui n'apparaissent que si elles servent** : le choix de la voix seulement si la narration est
-  activée, l'échantillon et la case d'accord seulement pour une voix clonée.
-  ```java
-  node.visibleProperty().bind(condition);
-  node.managedProperty().bind(condition);   // caché ET sans place réservée dans la mise en page
-  ```
-- **Pendant le rendu**, la barre latérale et l'inspecteur sont grisés (liaison sur `task.runningProperty()`),
-  et le nom de sortie est calculé tout seul (`film.mp4` → `film-generique.mp4`) tant qu'on ne l'a pas changé.
+Ce qu'on **choisit** est à gauche, ce qu'on **regarde** au centre, ce qu'on **règle** à droite. Chaque zone est
+un **panneau** que l'utilisateur organise comme il veut.
+
+**Panneaux (`DockPanel`) et espace de travail (`Workspace`).**
+- Chaque panneau a un en-tête (titre en petites capitales, actions, chevron pour **replier**, ✕ pour **fermer**).
+  On le rouvre avec le menu **Fenêtre** (⌥⌘1, ⌥⌘2, ⌥⌘3) ou les trois boutons de la barre d'outils.
+- Les séparations se **tirent** : deux `SplitPane` imbriqués (`[Médias | centre | Réglages]`, et dans le centre
+  `[onglets / Frise]`). Fermer un panneau, c'est le retirer de `getItems()` ; le rouvrir, l'y remettre.
+- Tout est **mémorisé** (`java.util.prefs.Preferences`) : panneaux ouverts, largeurs, frise repliée, sections
+  repliées des réglages. **Fenêtre › Réinitialiser l'espace de travail** remet la disposition d'origine.
+- *Piège 1* : un `SplitPane` place ses séparations en **fractions** (0,2 = 20 %), alors qu'on veut des **pixels**
+  (le panneau Médias doit garder 250 px quand la fenêtre grandit ; c'est l'aperçu qui doit grandir). On garde donc
+  des pixels et on recalcule les fractions à chaque changement de taille : `fraction = largeur / largeurTotale`.
+- *Piège 2* : la frise apparaissait **à moitié de la hauteur** au lieu de 190 px. `setDividerPositions` appelé
+  *pendant* la mise en page était refait derrière par le `SplitPane` (trace : position 0,76 demandée, 0,006 lue
+  juste après). Correction : `Platform.runLater(this::placeDividers)`, c'est-à-dire « juste après la mise en page
+  en cours ».
+- *Piège 3* : en écoutant les positions des séparations pour les mémoriser, on enregistrait aussi les
+  déplacements faits **par le SplitPane lui-même**. On ne mémorise plus qu'au **relâchement de la souris sur une
+  séparation** (le vrai geste de l'utilisateur).
+
+**Médias avec vignettes (`MediaCard`, `Thumbnails`).** Comme le panneau Projet d'After Effects :
+- la vidéo affiche une **vraie image** du film (prise au tiers, là où il se passe quelque chose) et un badge de
+  durée « 0:20 » ;
+- le texte est dessiné comme une **page** blanche à coin corné, avec les premières lignes du générique, les
+  titres en gras ;
+- un clic ouvre le fichier dans un onglet, le menu « ⋯ » propose Ouvrir, Remplacer, Afficher dans le Finder,
+  Retirer ; on peut toujours **glisser-déposer** un fichier sur une carte ;
+- les images viennent d'OpenCV (`VideoCapture.set(CAP_PROP_POS_FRAMES, n)`, puis `Imgproc.resize` en
+  `INTER_AREA`, la bonne méthode pour **réduire**) et sont calculées dans une `Task` ; chaque `Mat` est libérée.
+  La **frise** reçoit 24 images du film, comme la piste vidéo d'un logiciel de montage.
+
+**Onglets de documents (`PlayerTab`, `EditorTab`).**
+- **Aperçu** est l'onglet fixe. Ouvrir un média ajoute un onglet : la vidéo dans un **lecteur** (`MediaPlayer` +
+  `MediaView` de `javafx-media` : lecture/pause, barre de position, temps), le texte dans un **éditeur**.
+- L'éditeur marque l'onglet d'un **point** quand le texte est modifié (comme macOS). ⌘S enregistre en UTF-8 et
+  l'aperçu se recalcule aussitôt. Fermer l'onglet ou quitter l'application avec des modifications demande
+  « Enregistrer / Ne pas enregistrer / Annuler ».
+- Fermer un lecteur appelle `player.dispose()` : sans ça, le décodeur vidéo resterait en mémoire.
+- La vidéo exportée s'ouvre aussi dans un onglet (bouton « Ouvrir » de la feuille d'export).
+
+**Barre de menus.** `MenuBar.setUseSystemMenuBar(true)` place les menus dans la barre de macOS (et dans la
+fenêtre sous Windows/Linux) : **Fichier** (ajouter, nouveau texte ⌘N, enregistrer ⌘S, fermer l'onglet ⌘W,
+exporter ⌘E…), **Édition** (annuler, couper, copier, coller), **Affichage** (apparence, aperçu ⌘1), **Fenêtre**
+(panneaux), **Aide**. `Shortcut+S` devient ⌘S sur Mac et Ctrl+S ailleurs.
+
+**Indicateur de chargement.** Pendant le calcul de l'aperçu, l'image s'estompe et une roue tourne au centre. La
+roue n'apparaît qu'après **180 ms** : un calcul rapide ne fait donc pas clignoter l'écran.
+
+**Moins de texte.** Avant, chaque zone portait des sous-titres (« 25 im/s · generique-court.txt », « Défilement
+220 px traverse l'écran en… »). On les a retirés : l'utilisateur ne les lit pas et ils noient ce qui compte. Les
+principes appliqués :
+- **Design minimaliste** (heuristique n° 8 de Nielsen) : chaque information en trop fait concurrence à celles
+  qui servent ;
+- **Divulgation progressive** (*progressive disclosure*, Apple HIG) : l'essentiel d'abord, le détail sur demande.
+  Les explications sont dans des **infobulles** (survol de « Durée », du « ? » de l'éditeur…), la section Voix
+  est repliée par défaut, un conseil tient sur **une ligne** ;
+- **Une seule action principale** colorée (Exporter) et une **pastille d'état** courte : « Calcul… », « À jour »,
+  « Rendu… », « Exportée ».
+
+**Écran vide.** Tant qu'il manque un fichier, l'aperçu affiche le logo, une phrase et seulement les boutons qui
+manquent (« Ajouter une vidéo », « Ajouter le texte »).
+
+**Export dans une feuille à part** (`ExportSheet`, affichée par un `ModalPane` d'AtlantaFX) : le format et le
+fichier de sortie ne servent qu'au moment d'exporter, donc ils ne restent pas à l'écran. La feuille passe par
+quatre états : **prête** (résumé), **en cours** (pourcentage, annulation), **terminée** (Ouvrir / Afficher dans
+le Finder), **échec** (message clair + une action pour s'en sortir).
+
+**Options qui n'apparaissent que si elles servent** : le choix de la voix seulement si la narration est activée,
+l'échantillon et la case d'accord seulement pour une voix clonée.
+```java
+node.visibleProperty().bind(condition);
+node.managedProperty().bind(condition);   // caché ET sans place réservée dans la mise en page
+```
 
 ## La frise multipiste (`ui/Timeline.java`)
 Un composant fait main : une `Region` qui place elle-même ses rectangles dans `layoutChildren()`.
@@ -143,18 +204,25 @@ Le conseil sur la narration vient d'un calcul simple. Une voix lit environ une l
 lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'intervalle. Il faut donc
 `vitesse ≤ écart / 2,15`. On en déduit la durée minimale avec `durationAtSpeed`.
 
-## L'icône de l'application
-- Dessinée par un script (`scripts/make-icon.py`, Pillow) : un carré aux coins très arrondis (style macOS), un
-  fond blanc légèrement dégradé et quatre « lignes de générique » qui rétrécissent vers le haut, comme la
-  perspective. La première ligne est jaune. Le script produit `icon-16.png` … `icon-1024.png` dans
-  `src/main/resources/fr/constant/generique/`.
-- **Fenêtre** : `stage.getIcons().add(...)` (Windows/Linux). L'en-tête de la fenêtre affiche aussi l'icône.
-- **Dock macOS** : l'application tourne avec `java.awt.headless=true` (voir `App.main`), donc l'API AWT
-  `Taskbar` est indisponible. On passe plutôt l'option JVM `-Xdock:icon=…png` dans un **profil Maven** activé
-  seulement sur Mac (`<activation><os><family>mac</family></os>`), car l'option ferait planter la JVM ailleurs.
-- **Piège rencontré** : avec `-Xdock:name=Générique vidéo`, l'application ne démarrait plus (« Could not find
-  or load main class vidéo »). Le plugin javafx découpe ses options sur les **espaces**, donc « vidéo » devenait
-  un argument à part, pris pour le nom de la classe. Corrigé avec un nom sans espace : `-Xdock:name=Générique`.
+## Le logo, l'icône et le nom de l'application
+- **Logo** : quatre barres (violet, magenta, corail, ambre), fourni en `packaging/logo-source.webp`. Le script
+  `scripts/make-icons.py` (Pillow) le recadre sur ses pixels visibles (canal alpha) et produit `logo.png`
+  (barre d'outils, écran vide), les icônes `icon-16.png` … `icon-1024.png` (logo posé sur un carré blanc aux
+  coins arrondis, à la manière des icônes macOS) et `packaging/Generique.icns` (avec `iconutil`).
+- *Piège* : la première version rendait le fond **noir et bruité**. L'image était convertie en RGB avant de
+  rendre le blanc transparent, alors qu'elle avait **déjà** un canal alpha : la conversion le jetait. On utilise
+  maintenant l'alpha d'origine.
+- **Le nom « java » dans la barre de menus.** Lancée par `mvn javafx:run`, l'application *est* le programme
+  `java`. `-Xdock:name` ne change que le Dock, et un lien symbolique renommé ne suffit pas : macOS lit le nom
+  dans le paquet `.app` (fichier `Info.plist`). `scripts/package-mac.sh` fabrique ce paquet avec **jpackage**
+  (fourni avec le JDK), qui y met nos jars et une copie de Java. Vérifié avec System Events : la barre affiche
+  « Générique · Fichier · Édition · Affichage · Fenêtre · Aide ».
+- **Où trouver `voice/` depuis le paquet ?** Le Finder lance l'application depuis « / ». Le script passe donc
+  `-Dgenerique.home=<dossier du projet>`, lu par `VoiceSupport.voiceDir()`.
+- **Fenêtre** : `stage.getIcons().add(...)` (Windows/Linux). **Dock** en développement : `-Xdock:icon=…png` dans
+  un profil Maven activé seulement sur Mac, car l'option ferait planter la JVM ailleurs.
+- *Piège* : avec `-Xdock:name=Générique vidéo`, l'application ne démarrait plus (« Could not find or load main
+  class vidéo ») : le plugin javafx découpe ses options sur les **espaces**. Nom sans espace : `Générique`.
 
 ## Autres surprises rencontrées
 - **Un aperçu se glissait dans le rendu.** Juste après « Exporter », la pastille repassait à « Calcul de
@@ -164,17 +232,23 @@ lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'in
 - **La feuille d'export bloquait les clics une fois fermée ?** Non : le `ModalPane` est placé **en premier** dans
   le `StackPane`, donc derrière la fenêtre. AtlantaFX ne le fait passer devant (`viewOrder`) que pendant qu'il
   s'affiche.
+- **Le changement de thème ne marchait pas au clic** : voir [atlantafx-themes.md](atlantafx-themes.md), le class
+  loader du thread AppKit.
+- **`whenPreviewReady` ne garde qu'un seul rappel.** Dans `DevRun`, un second appel écrasait le premier, et la
+  capture n'était jamais prise. On regroupe les actions dans un seul rappel.
 - **Capture d'écran prise pendant l'animation.** La section précédente n'avait pas fini de se replier. Pour les
   captures automatiques (`DevRun --section N`), on coupe l'animation (`setAnimated(false)`).
 - **Le premier lancement a mis 87 s.** macOS construisait le cache des polices (`fontFamilies()` les énumère
   toutes). Les lancements suivants prennent 3 s.
 
 ## Fichiers concernés
-`ui/MainView.java` (fenêtre), `ui/SourceRow.java` (source + glisser-déposer), `ui/Timeline.java` (frise),
-`ui/ExportSheet.java` (feuille d'export), `ui/AppTheme.java` + `generique.css` (thème, voir
-[atlantafx-themes.md](atlantafx-themes.md)),
-`video/VideoProcessor.java` (`analyze`, record `Analysis`), `App.java` (icônes, taille), `pom.xml` (profil `mac`),
-`scripts/make-icon.py`, `ui/DevRun.java` (captures automatiques).
+`ui/MainView.java` (fenêtre), `ui/Workspace.java` + `ui/DockPanel.java` (panneaux), `ui/AppMenus.java` (barre de
+menus), `ui/MediaCard.java` + `ui/Thumbnails.java` (médias et vignettes), `ui/PlayerTab.java` (lecteur),
+`ui/EditorTab.java` (éditeur), `ui/Timeline.java` (frise), `ui/ExportSheet.java` (feuille d'export),
+`ui/AppTheme.java` + `generique.css` (thème, voir [atlantafx-themes.md](atlantafx-themes.md)),
+`video/VideoProcessor.java` (`analyze`, record `Analysis`), `App.java` (icônes, confirmation à la fermeture),
+`pom.xml` (`javafx-media`, profil `mac`), `scripts/make-icons.py`, `scripts/package-mac.sh`,
+`ui/DevRun.java` (captures automatiques : `--open-text`, `--open-video`, `--hide`, `--reset-layout`).
 
 ## Questions possibles à l'oral
 - **Pourquoi plus de bouton « Calculer l'aperçu » ?** Il est recalculé 0,25 s après chaque réglage (anti-rebond
@@ -187,6 +261,11 @@ lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'in
 - **Pourquoi l'export est-il dans une feuille à part ?** Le format et le fichier ne servent qu'à ce moment-là ;
   la feuille montre aussi la progression et le résultat au même endroit, et elle empêche de modifier les réglages
   pendant le rendu.
+- **Comment fermer et rouvrir un panneau ?** On le retire de la liste des éléments du `SplitPane` et on l'y
+  remet. Sa visibilité est une `BooleanProperty` liée au bouton de la barre d'outils **et** au menu Fenêtre :
+  les trois restent d'accord sans code de synchronisation.
+- **Pourquoi l'application s'appelait-elle « java » ?** Le nom affiché par macOS vient du paquet `.app`. Lancée
+  par Maven, c'est le programme `java`. jpackage fabrique un vrai paquet nommé « Générique ».
 - **Différence entre `visible` et `managed` ?** `visible=false` cache le nœud mais garde sa place ;
   `managed=false` le retire de la mise en page.
 
@@ -199,3 +278,7 @@ lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'in
    verrait-on en glissant le curseur de taille du texte ?
 4. Pourquoi `isRendering()` teste-t-il `!currentTask.isDone()` et non `currentTask.isRunning()` ? Que se
    passait-il avant la correction quand on cliquait sur « Exporter » juste après avoir bougé un curseur ?
+5. La fenêtre fait 1 440 px de large et le panneau Médias doit garder 250 px. Quelle fraction donne-t-on à
+   `setDividerPositions` ? Et si la fenêtre passe à 1 920 px ?
+6. Que se passerait-il en mémoire si `PlayerTab` n'appelait pas `player.dispose()` à la fermeture de l'onglet,
+   et qu'on ouvrait puis fermait 20 vidéos ?
