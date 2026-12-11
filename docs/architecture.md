@@ -67,6 +67,8 @@ flowchart TD
 | | `NarrationPlanner`, `NarrationPlan`, `SpokenLine`, `NarrationClip` | Synchronise la voix avec le défilement | 12 |
 | | `VoiceSupport` | Lancer un programme, durée d'un WAV, écrire du JSON | 12 |
 | `ui` | `MainView` | Fenêtre et contrôles | 09 |
+| | `SourceRow`, `Timeline`, `ExportSheet` | Source (glisser-déposer), frise multipiste, feuille d'export | ergonomie |
+| | `AppTheme` + `generique.css` | Thème clair/sombre/système, couleurs maison par-dessus AtlantaFX | ergonomie |
 | | `RenderTask` | `Task<Path>` : rendu hors thread JavaFX | 09 |
 | | `Dialogs`, `Snapshot`, `DevRun` | Boîtes de dialogue, captures d'écran, pilotage automatique pour les essais | 09 / 10 |
 | `settings` | `SettingsStore` | Sauvegarde des réglages | 11 |

@@ -3,7 +3,7 @@
 
 > **Mise à jour : interface refaite.** Les captures ci-dessous montrent l'interface de cette étape. Depuis, la fenêtre a
 > été réorganisée : aperçu toujours visible et recalculé tout seul (plus de bouton « Calculer »), durée du générique
-> au lieu d'une vitesse, sections repliables, glisser-déposer. Voir
+> au lieu d'une vitesse, disposition de logiciel de montage (sources, inspecteur, frise, export à part). Voir
 > [notions/interface-ergonomie.md](notions/interface-ergonomie.md). Le moteur (`Task`, liaisons, annulation) n'a pas
 > changé.
 
@@ -143,5 +143,6 @@ avant qu'AWT (utilisé pour dessiner le texte) ne démarre. C'est sans conséque
   sort par une exception ; les `finally` suppriment le fichier à moitié écrit.
 
 ### Ajout : thèmes AtlantaFX
-L'apparence utilise maintenant AtlantaFX (thème sombre Primer Dark par défaut, 7 thèmes au choix en haut à droite).
+L'apparence utilise maintenant AtlantaFX avec nos propres couleurs (thème clair/sombre/système), voir
+[notions/atlantafx-themes.md](notions/atlantafx-themes.md).
 Principe, code et piège du fond blanc : [notions/atlantafx-themes.md](notions/atlantafx-themes.md).

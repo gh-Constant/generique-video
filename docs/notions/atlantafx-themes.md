@@ -1,79 +1,105 @@
-# AtlantaFX : un look moderne pour JavaFX
+# Un look de vrai logiciel : AtlantaFX + nos propres couleurs (jetons de design)
 
-| Primer Dark (par défaut) | Nord Light |
+| Thème sombre | Thème clair |
 |---|---|
-| ![Primer Dark](../images/atlantafx-primer-dark.png) | ![Nord Light](../images/atlantafx-nord-light.png) |
+| ![Sombre](../images/ihm-pro-sombre.png) | ![Clair](../images/ihm-pro-clair.png) |
 
 ## Lancer l'application
 ```bash
 mvn javafx:run
 ```
-Maven télécharge AtlantaFX tout seul la première fois (dépendance du `pom.xml`). Le thème se change en haut à
-droite de la fenêtre (menu « Thème »), sans redémarrer.
+Le thème se choisit en bas de la barre latérale. Les trois boutons sont : écran = **comme le système**,
+soleil = **clair**, lune = **sombre**. Le choix est mémorisé d'un lancement à l'autre. En mode « Système », la
+fenêtre suit macOS même pendant que l'application tourne.
 
 ## L'idée en une phrase
-JavaFX dessine tous ses contrôles avec une **feuille de style CSS** par défaut, appelée **Modena** (le look « gris
-années 2010 »). AtlantaFX fournit **d'autres feuilles CSS complètes** (Primer, Nord, Cupertino, Dracula, en clair et
-en sombre) : on remplace Modena par l'une d'elles, et **toute** l'application change d'apparence. Les contrôles
-restent les mêmes (`Button`, `Slider`, `ComboBox`…), le code métier ne change pas.
+JavaFX dessine ses contrôles avec une **feuille de style CSS**. On en empile deux :
+1. **AtlantaFX Primer** (clair ou sombre) dessine tous les contrôles : boutons, curseurs, listes, interrupteurs…
+   C'est la feuille « user agent », qui remplace le style d'origine de JavaFX (Modena).
+2. **`generique.css`** (notre feuille, dans `src/main/resources/fr/constant/generique/ui/`) **remplace les
+   couleurs** d'AtlantaFX par les nôtres. Elle dessine aussi nos zones à nous : barre latérale, inspecteur, frise,
+   feuille d'export.
 
-## Les 3 morceaux de code
+Les couleurs reprennent celles de l'application **Prior** : un fond « papier » chaud, une encre presque noire, un
+**seul accent corail** utilisé avec parcimonie (bouton principal, tête de lecture, interrupteurs) et une barre
+latérale sombre dans les deux thèmes.
 
-### 1. La dépendance (`pom.xml`)
-```xml
-<dependency>
-  <groupId>io.github.mkpaz</groupId>
-  <artifactId>atlantafx-base</artifactId>
-  <version>2.0.1</version>
-</dependency>
+## Les jetons de design (« design tokens »)
+Au lieu d'écrire `#fafaf9` partout, on **nomme les couleurs par leur rôle**, une seule fois :
+
+```css
+.root {
+    -g-canvas: #fafaf9;      /* fond de la fenêtre */
+    -g-panel: #ffffff;       /* panneaux */
+    -g-ink: #1d1c1a;         /* texte principal */
+    -g-muted: #6f6d67;       /* texte secondaire */
+    -g-accent: #f35f43;      /* corail */
+    ...
+}
+.toolbar .doc-title { -fx-text-fill: -g-ink; }     /* on utilise le RÔLE, pas la valeur */
 ```
+- En JavaFX, ces « variables » s'appellent des **couleurs recherchées** (*looked-up colors*). On les déclare sur
+  `.root` avec un nom qui commence par `-`, puis on les utilise ailleurs par ce nom. JavaFX les résout **au moment
+  du dessin**, en remontant de nœud parent en nœud parent jusqu'à trouver la définition.
+- **Mode sombre** : `.root.dark { -g-canvas: #191715; -g-ink: #efece8; ... }` redéfinit les **mêmes noms**. Il
+  suffit d'ajouter ou de retirer la classe `dark` sur la racine (`AppTheme.markDark`) pour que toute la fenêtre
+  se redessine avec les autres valeurs. Aucune règle de style n'est écrite en double.
+- **Branchement sur AtlantaFX** : AtlantaFX utilise ses propres variables (`-color-bg-default`,
+  `-color-accent-emphasis`…). On les fait pointer vers nos jetons :
+  ```css
+  -color-accent-emphasis: -g-accent-fill;   /* boutons « accent », interrupteurs, curseurs */
+  -color-fg-default: -g-ink;
+  ```
+  Tous les contrôles AtlantaFX prennent alors nos couleurs, sans toucher à leur dessin.
 
-### 2. Appliquer un thème (`ui/Themes.java`, appelé dans `App.start`)
+### Pourquoi deux corails (`-g-accent` et `-g-accent-fill`) ?
+Du texte blanc sur le corail vif `#f35f43` ne contraste pas assez (moins de 4,5:1, le minimum des règles
+d'accessibilité WCAG). Le fond des boutons utilise donc un corail plus foncé (`#c9442a`). Le corail vif reste
+réservé aux traits et aux icônes. C'est la règle suivie par Prior.
+
+## Le code (`ui/AppTheme.java`)
 ```java
-Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
+AppTheme.applyUserAgent();          // App.start, AVANT la scène : Primer clair ou sombre
+Scene scene = new Scene(view.build(), 1360, 860);
+AppTheme.install(scene);            // ajoute generique.css + classe « dark » si besoin
 ```
-- **User agent stylesheet** = la feuille de style de base de l'application, celle qui définit l'apparence de
-  chaque contrôle. Il n'y en a qu'**une** à la fois : la poser remplace Modena (ou le thème précédent).
-- C'est **statique et global** : un seul appel suffit pour toutes les fenêtres et boîtes de dialogue.
-- On l'appelle **avant** de créer la scène, pour que tout soit dessiné directement avec le bon thème.
-- Changer de thème plus tard (menu « Thème ») = rappeler la même méthode : JavaFX redessine tout immédiatement.
-- `Themes.ALL` liste les 7 thèmes proposés ; chacun est un objet qui connaît le chemin de sa feuille CSS.
+- `isDark()` : vrai en mode Sombre, ou en mode Système quand macOS est en sombre
+  (`Platform.getPreferences().getColorScheme()`, disponible depuis JavaFX 22).
+- `install` écoute `colorSchemeProperty()` : passer macOS en sombre change la fenêtre immédiatement.
+- Le choix est rangé avec `java.util.prefs.Preferences` (un petit registre par utilisateur géré par Java), pas
+  dans un fichier du projet.
+- Les boîtes de dialogue (`Alert`) ont **leur propre scène** : `AppTheme.style(dialogPane)` leur pose la même
+  feuille et le même mode, sinon elles resteraient dans les couleurs par défaut.
 
-### 3. Des classes CSS au lieu de styles écrits en dur (`MainView`)
+## Les icônes : Ikonli + Feather
 ```java
-title.getStyleClass().add(Styles.TITLE_2);          // avant : setStyle("-fx-font-size: 20px; …")
-subtitle.getStyleClass().add(Styles.TEXT_MUTED);    // avant : setStyle("-fx-text-fill: #666;")
-launchButton.getStyleClass().add(Styles.ACCENT);    // bouton principal, couleur d'accent du thème
-cancelButton.getStyleClass().add(Styles.DANGER);    // bouton rouge « danger »
-scroll.getStyleClass().add(Tweaks.EDGE_TO_EDGE);    // pas de bordure autour de la fenêtre
-root.setStyle("-fx-background-color: -color-bg-default;");
+new FontIcon(Feather.FILM)          // une icône vectorielle, nette à toutes les tailles
 ```
-- `Styles.TITLE_2`, `Styles.ACCENT`… sont de simples **chaînes** (`"title-2"`, `"accent"`) : des noms de classes
-  CSS que chaque thème définit à sa façon. C'est le même principe que `class="..."` en HTML.
-- Pourquoi c'est mieux que `setStyle("-fx-text-fill: #666;")` : un gris `#666` écrit en dur est lisible sur fond
-  blanc mais **invisible sur fond sombre**. Une classe (ou une variable) laisse le thème choisir la bonne couleur.
-- `-color-bg-default` est une **variable CSS** d'AtlantaFX (« couleur de fond par défaut du thème »). Elle vaut
-  presque noir en Primer Dark et blanc en Nord Light.
+**Ikonli** est une bibliothèque Maven (`ikonli-javafx` + `ikonli-feather-pack`) qui transforme une **police
+d'icônes** en nœuds JavaFX. **Feather** est un jeu d'icônes à traits fins, sous licence MIT. Leur couleur et leur
+taille se règlent en CSS (`-fx-icon-color`, `-fx-icon-size`), donc elles suivent le thème comme le reste. Les
+émojis de la version précédente (🎬 📄) changeaient d'aspect selon le système et ne prenaient pas la couleur du
+thème.
 
-## Le piège rencontré
-Au premier essai en thème sombre, les contrôles étaient sombres mais **le fond restait blanc** : le panneau principal
-(placé dans un `ScrollPane`) n'avait pas de fond à lui, donc le blanc de la fenêtre transparaissait. Correction :
-lui donner le fond du thème avec `-color-bg-default` (et surtout pas `#000`, qui serait faux en thème clair).
-
-## Ce qu'AtlantaFX ne change PAS
-- Le moteur (`video/`, `render/`, `audio/`, `voice/`) : il ne connaît toujours pas JavaFX.
-- Le fonctionnement de l'IHM (`Task`, liaisons, annulation) : seule l'apparence change.
-- Les vidéos produites : le thème ne concerne que la fenêtre.
+## Pièges rencontrés
+- **Le fond restait blanc en thème sombre** (première version) : un panneau sans fond laisse voir celui de la
+  fenêtre. Ici, `.root` reçoit `-fx-background-color: -g-canvas`.
+- **Le code hexadécimal de la pipette était coupé** (« #ffd4… ») : `-fx-color-label-visible: false` n'affiche que
+  le carré de couleur. L'utilisateur choisit une couleur, pas un code.
+- **« Réglages » coupé en « Régl… »** au bas de la barre latérale : `setMinWidth(Region.USE_PREF_SIZE)` interdit
+  au bouton de rétrécir sous sa taille naturelle. Un libellé de bouton ne doit jamais être coupé (règle de Prior).
+- **Les captures automatiques changeaient le thème de l'utilisateur** : `DevRun --theme` utilise
+  `AppTheme.use(mode)`, qui applique le mode sans l'enregistrer (contrairement à `set`).
 
 ## Questions possibles à l'oral
-- **Qu'est-ce qu'AtlantaFX ?** Une bibliothèque de thèmes CSS pour JavaFX (plus quelques contrôles en option, non
-  utilisés ici) qui remplace le style Modena par défaut.
-- **Comment change-t-on de thème à chaud ?** `Application.setUserAgentStylesheet(...)` avec la feuille d'un autre
-  thème ; JavaFX réapplique le CSS à tous les nœuds.
-- **Pourquoi des classes CSS plutôt que `setStyle` ?** Pour que les couleurs viennent du thème : un style écrit en
-  dur ne s'adapte pas au mode sombre.
+- **Pourquoi des jetons plutôt que des couleurs écrites partout ?** Pour changer une couleur à un seul endroit.
+  C'est aussi ce qui permet le mode sombre : on redéfinit les jetons, pas les règles.
+- **Que fait exactement AtlantaFX ?** Il dessine les contrôles (formes, états survol/focus, animations). Nous ne
+  changeons que ses couleurs et ajoutons le style de nos propres zones.
+- **Comment la fenêtre suit-elle le mode sombre de macOS ?** `Platform.getPreferences().colorSchemeProperty()`
+  est observable : un écouteur réapplique le thème quand elle change.
 
 ## Questions de vérification
-1. Que se passerait-il si on appelait `setUserAgentStylesheet` dans `MainView` après `stage.show()` ?
-2. Pourquoi `Styles.DANGER` sur « Annuler » est-il préférable à `setStyle("-fx-background-color: red;")` ?
-3. Où est définie la valeur de `-color-bg-default`, et pourquoi n'est-elle pas la même dans tous les thèmes ?
+1. On veut un accent bleu au lieu du corail. Combien de lignes de `generique.css` faut-il changer, et lesquelles ?
+2. Pourquoi `AppTheme.applyUserAgent()` est-il appelé AVANT `new Scene(...)` dans `App.start` ?
+3. Une `Alert` ouverte en mode sombre apparaît claire. Quelle ligne de `Dialogs` a été oubliée ?

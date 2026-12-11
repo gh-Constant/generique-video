@@ -1,16 +1,22 @@
 # Une interface qu'on ne peut pas « casser » : aperçu automatique, durée au lieu de vitesse
 
-| Thème sombre (Primer Dark), forme perspective | Thème clair (Nord Light), section « Son et voix » ouverte |
+| Thème sombre, forme perspective | Thème clair, narration activée (piste « Voix ») |
 |---|---|
-| ![Sombre](../images/ihm-apercu-sombre.png) | ![Clair](../images/ihm-apercu-clair.png) |
+| ![Sombre](../images/ihm-pro-sombre.png) | ![Clair](../images/ihm-pro-clair.png) |
+
+| Feuille d'export | Rendu en cours |
+|---|---|
+| ![Export](../images/ihm-pro-export.png) | ![Rendu](../images/ihm-pro-rendu.png) |
 
 ## Lancer l'application
 ```bash
 mvn javafx:run
 ```
-Glissez une vidéo sur la ligne « Vidéo » et un `.txt` sur la ligne « Texte du générique » (ou cliquez sur
-**Choisir…**). L'aperçu apparaît tout seul. Chaque réglage modifié le recalcule ; cliquez sur la frise sous l'image
-pour voir un autre instant. Quand le résultat vous plaît : **Lancer le rendu**, en bas à droite.
+Glissez la vidéo et le `.txt` sur la grande zone centrale, ensemble ou l'un après l'autre (ou cliquez sur les
+lignes « Sources » à gauche). L'aperçu apparaît tout seul. Chaque réglage de l'inspecteur, à droite, le recalcule ;
+cliquez sur la frise pour voir un autre instant. Quand le résultat vous plaît : **Exporter** en haut à droite (⌘E).
+
+Raccourcis : ⌘O choisit la vidéo, ⇧⌘O le texte, ⌘E ouvre l'export.
 
 ## Le problème de l'ancienne interface
 - **Trop d'options d'un coup.** Une colonne unique avec 15 contrôles, dont la voix clonée que personne n'utilise
@@ -69,33 +75,61 @@ public record Analysis(VideoInfo video, int textHeight, int lineCount, int minLi
 - `VideoProcessor.analyze` dessine le texte (`TextRenderer`) pour connaître sa hauteur réelle : elle dépend de la
   police, de la taille et du nombre de lignes. Ce calcul ne s'estime pas « à la main ».
 
-### 3. Peu d'options à la fois
-- **Fichiers** en haut, sous forme de deux « tuiles » (`FileTile`, basée sur le `Tile` d'AtlantaFX) qui affichent
-  ce qu'on sait du fichier : « 1280 × 720 · 20,0 s · 30 im/s », « 25 lignes, dont 6 titres ». On voit tout de suite
-  si on s'est trompé de fichier.
-- **Glisser-déposer** : `setOnDragOver` accepte le dépôt seulement si c'est **un** fichier avec une bonne
-  extension, `setOnDragDropped` le récupère.
-- **Sections repliables** (`Accordion`) : Défilement (ouverte), Apparence, Son et voix.
+### 3. Une fenêtre organisée comme un logiciel de montage
+```
+┌ barre latérale ┬──────── barre d'outils : titre · état · [Exporter] ────────┬ inspecteur ┐
+│ SOURCES        │                                                            │ DÉFILEMENT  │
+│  vidéo         │                  scène d'aperçu + conseils                 │ APPARENCE   │
+│  texte         ├──────────────── frise multipiste ─────────────────────────┤ SON ET VOIX │
+│ ⚙ · ▣ ☀ ☾      │ barre d'état : px/s, OpenCV, ffmpeg                        │             │
+└────────────────┴────────────────────────────────────────────────────────────┴─────────────┘
+```
+C'est la disposition des logiciels de montage (Final Cut, DaVinci) et de beaucoup d'applications récentes. Ce
+qu'on **choisit** est à gauche, ce qu'on **regarde** au centre, ce qu'on **règle** à droite.
+- **Barre latérale** (toujours sombre, comme dans Prior) : les deux **sources** (`SourceRow`) affichent ce qu'on
+  sait du fichier : « 1280 × 720 · 20,0 s · 30 im/s », « 25 lignes · 6 titres ». Vides, elles ont une bordure en
+  pointillés qui invite à déposer un fichier. En bas : le menu Réglages (enregistrer, charger, revenir aux
+  valeurs par défaut) et le choix du thème.
+- **Glisser-déposer** : `setOnDragOver` accepte le dépôt seulement si le fichier a une bonne extension ; la zone
+  devient corail (classe CSS `drag-over`) pour dire « vous pouvez lâcher ici ». Sur l'aperçu, on peut déposer
+  les deux fichiers d'un coup : chacun va à sa place selon son extension.
+- **Barre d'outils** : le nom du « document » (la vidéo), ce qu'on en sait, une **pastille d'état** (vert « Aperçu
+  à jour », ambre « Calcul… » ou « Rendu en cours », rouge « Échec ») et le **seul bouton coloré** de la fenêtre :
+  Exporter. Un seul bouton d'accent = on sait toujours quelle est l'action principale.
+- **Écran vide** : tant qu'il manque un fichier, la scène affiche une grande invitation (« Glissez une vidéo et
+  un texte ici ») qui dit **ce qui manque** au lieu d'une zone grise muette.
+- **Inspecteur** : tous les réglages, en trois sections courtes. Le nom est à gauche et la valeur à droite
+  (« Durée … 12,0 s »), les interrupteurs sont alignés à droite comme dans les Réglages de macOS. La couleur se
+  choisit en un clic parmi 5 pastilles, la pipette sert pour les autres.
+- **Export dans une feuille à part** (`ExportSheet`, affichée par un `ModalPane` d'AtlantaFX) : le format et le
+  fichier de sortie ne servent qu'au moment d'exporter, donc ils ne restent pas à l'écran. La feuille passe par
+  quatre états : **prête** (résumé de ce qui va être produit), **en cours** (pourcentage, annulation),
+  **terminée** (Ouvrir / Afficher dans le dossier), **échec** (message clair + une action pour s'en sortir,
+  par exemple « Exporter sans le son » si ffmpeg manque).
 - **Options qui n'apparaissent que si elles servent** : le choix de la voix seulement si la narration est
   activée, l'échantillon et la case d'accord seulement pour une voix clonée.
   ```java
   node.visibleProperty().bind(condition);
   node.managedProperty().bind(condition);   // caché ET sans place réservée dans la mise en page
   ```
-- **Export en bas** : format, nom du fichier (calculé tout seul : `film.mp4` → `film-generique.mp4`), bouton
-  principal. Pendant le rendu, les réglages sont grisés (liaison sur `task.runningProperty()`).
+- **Pendant le rendu**, la barre latérale et l'inspecteur sont grisés (liaison sur `task.runningProperty()`),
+  et le nom de sortie est calculé tout seul (`film.mp4` → `film-generique.mp4`) tant qu'on ne l'a pas changé.
 
-## La frise (`ui/Timeline.java`)
+## La frise multipiste (`ui/Timeline.java`)
 Un composant fait main : une `Region` qui place elle-même ses rectangles dans `layoutChildren()`.
-- Toute la vidéo en gris, la partie où passe le générique en couleur d'accent, un trait pour l'instant affiché.
+- Une **règle graduée** et une piste par élément : **Vidéo** (toute la durée), **Générique** (la partie où le
+  texte défile, en corail) et **Voix** (seulement si la narration est activée). Une tête de lecture corail
+  traverse toutes les pistes à l'instant affiché.
+- **Pas de la règle** : on prend le premier pas (0,5 s, 1 s, 2 s, 5 s, 10 s…) qui laisse au moins 56 px entre
+  deux étiquettes. La règle reste lisible pour une vidéo de 5 s comme de 5 min.
 - **Règle de trois** : un instant `t` est dessiné à `largeur × t / durée`. À l'inverse, un clic en `x` correspond à
   l'instant `durée × x / largeur`. C'est ce que fait `seek()`, qui redemande l'aperçu à cet instant.
-- Les couleurs sont des **variables CSS du thème** (`-color-accent-emphasis`…) : la frise suit le thème clair ou
-  sombre.
+- Les couleurs viennent des classes CSS `tl-…` de `generique.css`, donc des jetons du thème : la frise suit le
+  thème clair ou sombre.
 
 ## Les conseils en direct
-Après chaque aperçu, `liveAdvice()` affiche des `Message` AtlantaFX (encadrés colorés) qui disent **comment
-corriger** :
+Après chaque aperçu, `liveAdvice()` affiche sous l'image de petites bandes colorées (icône + titre + phrase,
+classe CSS `advice`) qui disent **comment corriger** :
 
 | Situation | Message |
 |---|---|
@@ -123,15 +157,22 @@ lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'in
   un argument à part, pris pour le nom de la classe. Corrigé avec un nom sans espace : `-Xdock:name=Générique`.
 
 ## Autres surprises rencontrées
-- **`Accordion.setExpandedPane()` n'ouvre pas la section.** Il mémorise seulement laquelle est ouverte. Il faut
-  appeler `titledPane.setExpanded(true)` : l'`Accordion` referme alors les autres tout seul.
+- **Un aperçu se glissait dans le rendu.** Juste après « Exporter », la pastille repassait à « Calcul de
+  l'aperçu… ». Une `Task` ne passe à l'état `RUNNING` qu'un instant **après** `thread.start()` : le changement
+  d'état est transmis au thread JavaFX par `Platform.runLater`. Pendant ce petit trou, `isRunning()` valait
+  encore `false` et l'aperçu programmé partait. Correction : on teste `!task.isDone()` (« lancé et pas fini »).
+- **La feuille d'export bloquait les clics une fois fermée ?** Non : le `ModalPane` est placé **en premier** dans
+  le `StackPane`, donc derrière la fenêtre. AtlantaFX ne le fait passer devant (`viewOrder`) que pendant qu'il
+  s'affiche.
 - **Capture d'écran prise pendant l'animation.** La section précédente n'avait pas fini de se replier. Pour les
   captures automatiques (`DevRun --section N`), on coupe l'animation (`setAnimated(false)`).
 - **Le premier lancement a mis 87 s.** macOS construisait le cache des polices (`fontFamilies()` les énumère
   toutes). Les lancements suivants prennent 3 s.
 
 ## Fichiers concernés
-`ui/MainView.java` (fenêtre), `ui/FileTile.java` (tuile fichier + glisser-déposer), `ui/Timeline.java` (frise),
+`ui/MainView.java` (fenêtre), `ui/SourceRow.java` (source + glisser-déposer), `ui/Timeline.java` (frise),
+`ui/ExportSheet.java` (feuille d'export), `ui/AppTheme.java` + `generique.css` (thème, voir
+[atlantafx-themes.md](atlantafx-themes.md)),
 `video/VideoProcessor.java` (`analyze`, record `Analysis`), `App.java` (icônes, taille), `pom.xml` (profil `mac`),
 `scripts/make-icon.py`, `ui/DevRun.java` (captures automatiques).
 
@@ -143,6 +184,9 @@ lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'in
 - **Que se passe-t-il si on bouge un curseur pendant un calcul d'aperçu ?** La demande est notée
   (`previewPending`). À la fin du calcul, le résultat dépassé est ignoré et un nouveau calcul part. Il n'y a jamais
   deux calculs en parallèle.
+- **Pourquoi l'export est-il dans une feuille à part ?** Le format et le fichier ne servent qu'à ce moment-là ;
+  la feuille montre aussi la progression et le résultat au même endroit, et elle empêche de modifier les réglages
+  pendant le rendu.
 - **Différence entre `visible` et `managed` ?** `visible=false` cache le nœud mais garde sa place ;
   `managed=false` le retire de la mise en page.
 
@@ -153,3 +197,5 @@ lignes séparées de `écart` pixels passent à `écart / vitesse` secondes d'in
    dans `call()` ?
 3. Si on supprimait la `PauseTransition` et qu'on appelait `startPreview()` directement dans chaque listener, que
    verrait-on en glissant le curseur de taille du texte ?
+4. Pourquoi `isRendering()` teste-t-il `!currentTask.isDone()` et non `currentTask.isRunning()` ? Que se
+   passait-il avant la correction quand on cliquait sur « Exporter » juste après avoir bougé un curseur ?

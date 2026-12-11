@@ -68,10 +68,11 @@ Plan de démo conseillé : glisser la vidéo et le texte → l'aperçu apparaît
 sur la frise → rendu en perspective avec son → ouvrir la vidéo → erreur volontaire (texte renommé en `.mp4`) →
 annulation → narration `say` (garder `out/essais/` prêt hors-ligne).
 
-![Interface avec l'aperçu automatique](images/ihm-apercu-sombre.png)
+![Interface : sources à gauche, aperçu et frise au centre, réglages à droite](images/ihm-pro-sombre.png)
 
 L'interface a été refaite pour l'ergonomie (aperçu toujours visible et recalculé tout seul, **durée** du générique
-au lieu d'une vitesse en px/s pour qu'il ne puisse plus être coupé, sections repliables, conseils en direct) :
+au lieu d'une vitesse en px/s pour qu'il ne puisse plus être coupé, frise multipiste, conseils en direct, export
+dans une feuille à part, thème clair/sombre aux couleurs de Prior) :
 voir [notions/interface-ergonomie.md](notions/interface-ergonomie.md).
 
 ---
@@ -98,7 +99,7 @@ fr.constant.generique
 ├── video/     VideoProcessor                 chef d'orchestre ; ProgressListener (avancement, annulation)
 ├── audio/     FfmpegRunner, AudioRemuxer, NarrationMixer
 ├── voice/     VoiceEngine (+ Say, Clone, Piper), NarrationPlanner, NarrationPlan, SpokenLine, NarrationClip
-├── ui/        MainView, RenderTask, Dialogs, Snapshot, DevRun
+├── ui/        MainView, SourceRow, Timeline, ExportSheet, AppTheme, RenderTask, Dialogs, Snapshot, DevRun
 ├── settings/  SettingsStore                  réglages en .properties
 └── error/     GeneriqueException + 6 sous-classes
 ```
@@ -377,7 +378,7 @@ supprime le dossier temporaire. Un thread *daemon* est tué net à l'arrêt de l
 | **Images synthétiques** | `CompositorTest`, `PerspectiveWarperTest`, `TextRendererTest` | pixels exacts : alpha 0/128/255, coins du trapèze, zone transparente, ordre BGRA |
 | **Vidéos générées par ffmpeg** | `VideoProcessor*Test`, `NarrationMixerTest` | nombre d'images, durée, cadence, présence du son, codecs, fichiers temporaires supprimés |
 | **Programmes externes** | `FfmpegRunnerTest`, `VoiceEnginesTest` | ffmpeg absent, erreur ffmpeg, dialogue avec Python, annulation |
-| **IHM (logique)** | `MainViewTest` | validation des champs, nom de sortie proposé, règles du clonage de voix |
+| **IHM (logique)** | `MainViewTest` | validation des champs, nom de sortie proposé, règles du clonage de voix, durée du générique bornée |
 
 Les tests qui ont besoin de ffmpeg, de Python ou de `say` se **désactivent proprement** (`assumeTrue`) s'ils manquent.
 
